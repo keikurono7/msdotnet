@@ -1,0 +1,102 @@
+What .NET/EF Core/C# versions does this course target?	.NET 10, EF Core 10, C# 14 — target framework net10.0, dotnet-ef CLI tool version 10.0.0.
+Which NuGet package provides the SQL Server provider for EF Core?	Microsoft.EntityFrameworkCore.SqlServer
+Which NuGet package enables PMC commands like Add-Migration and Scaffold-DbContext?	Microsoft.EntityFrameworkCore.Tools
+Which NuGet package provides shared design-time services needed by both PMC and the dotnet ef CLI?	Microsoft.EntityFrameworkCore.Design
+In a multi-project solution, which project must reference Microsoft.EntityFrameworkCore.Design?	The startup project (the executable project), not just the class library holding the DbContext.
+What version string should all first-party EF Core 10 NuGet packages use?	10.0.0 (10.x)
+Command to install the dotnet-ef global tool at version 10.0.0?	dotnet tool install --global dotnet-ef --version 10.0.0
+Command to update an existing global dotnet-ef tool to the latest version?	dotnet tool update --global dotnet-ef
+Command to check the installed dotnet-ef CLI version?	dotnet ef --version
+What does TrustServerCertificate=True in a connection string address?	Avoids certificate-chain trust errors against a dev/self-signed SQL Server certificate, since SqlClient encrypts/validates certificates by default.
+What is "Scaffolding" in EF Core?	Reverse engineering an existing database schema into C# POCO entity classes and a DbContext (basis of the Database First approach).
+PMC and CLI commands to scaffold a DbContext from SchoolDB into a Models folder with context SchoolContext in a Data folder?	PMC: Scaffold-DbContext "<connStr>" Microsoft.EntityFrameworkCore.SqlServer -OutputDir Models -ContextDir Data -Context SchoolContext<br>CLI: dotnet ef dbcontext scaffold "<connStr>" Microsoft.EntityFrameworkCore.SqlServer --output-dir Models --context-dir Data --context SchoolContext
+What switch restricts scaffolding to specific tables, in PMC vs CLI?	PMC: -Tables Student,Course<br>CLI: --table Student --table Course (repeatable)
+What switch forces Scaffold-DbContext to overwrite existing generated files (PMC/CLI)?	-Force (PMC) / --force (CLI)
+What switch generates Data Annotations during scaffolding (PMC/CLI)?	-DataAnnotations (PMC) / --data-annotations (CLI)
+Why are scaffolded entity and context classes generated as `partial`?	So you can extend them in separate files without losing manual edits when re-scaffolding overwrites the generated files.
+What happens if you re-run Scaffold-DbContext with -Force after a schema change?	It regenerates and overwrites the entity/context files to match the new schema; manual edits inside those files are lost.
+Which EF Core method inserts a new entity into a DbSet before SaveChanges?	DbSet<T>.Add(entity) (or AddRange for multiple)
+What EF Core change tracker state does Add() assign to a new entity?	Added
+What method call actually sends INSERT/UPDATE/DELETE SQL to the database?	SaveChanges() or SaveChangesAsync()
+Which method finds an entity by primary key, checking the local cache first?	DbSet<T>.FindAsync(key)
+Which LINQ method eagerly loads a related navigation property in the same query?	Include(x => x.NavigationProperty)
+What does AsNoTracking() do, and when should you use it?	Returns entities without registering them in the Change Tracker; use for read-only queries (lists/reports) to improve performance.
+Can you directly call Update() or Remove() on an entity fetched with AsNoTracking()?	No — it is detached; you must Attach()/re-track it first.
+How do you set NoTracking as the default behavior for an entire DbContext?	optionsBuilder.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
+What method marks a disconnected entity's ALL properties as Modified for an update?	DbSet<T>.Update(entity)
+How do you delete an entity without first loading it from the database?	Attach a stub entity with just the key set, call Remove() on it, then SaveChangesAsync().
+What EF Core method runs a single bulk UPDATE statement directly against the database, bypassing the Change Tracker?	ExecuteUpdateAsync()
+What EF Core method runs a single bulk DELETE statement directly against the database, bypassing the Change Tracker?	ExecuteDeleteAsync()
+Inside ExecuteUpdateAsync, which method specifies which property to change and its new value?	SetProperty(propertySelector, newValueOrExpression)
+Does ExecuteUpdateAsync honor concurrency tokens like [Timestamp]/RowVersion automatically?	No — unlike SaveChanges(), ExecuteUpdate/ExecuteDelete do not automatically check concurrency tokens.
+What EF Core 10 enhancement allows ExecuteUpdateAsync to update properties mapped inside a JSON column?	It can reference and bulk-update properties within relational JSON-mapped columns directly, without loading/rewriting the whole document.
+What is the main performance benefit of ExecuteUpdate/ExecuteDelete over SaveChanges for bulk operations?	A single set-based SQL statement runs with no need to first load entities into memory (no SELECT, no Change Tracker overhead).
+What method queries entities using raw SQL with manual parameter placeholders like {0}?	FromSqlRaw("...{0}...", arg)
+What method queries entities using raw SQL via C# string interpolation, auto-parameterized?	FromSqlInterpolated($"...{value}...")
+What method executes a non-query raw SQL statement (INSERT/UPDATE/DELETE/EXEC) and returns rows affected?	ExecuteSqlRaw/ExecuteSqlRawAsync (or the safe ExecuteSqlInterpolated/Async variant)
+Which raw-SQL method is "safe by default" against SQL injection?	FromSqlInterpolated (and ExecuteSqlInterpolated) — each {value} is automatically converted into a DbParameter.
+Why is string-concatenating user input into FromSqlRaw dangerous?	It creates a SQL injection vulnerability; analyzer warning EF1003 flags this and should be treated as a build error.
+Return types of FromSqlRaw/FromSqlInterpolated vs ExecuteSqlRaw/ExecuteSqlInterpolated?	FromSql*: IQueryable<TEntity> (composable with LINQ).<br>ExecuteSql*: int (rows affected), not queryable.
+Write the EF Core call to execute stored procedure usp_GetStudentsByDepartment safely with a deptId variable.	context.Students.FromSqlInterpolated($"EXEC dbo.usp_GetStudentsByDepartment @DeptId = {deptId}")
+Write the EF Core call to execute a non-query stored procedure usp_UpdateStudentEmail safely.	await context.Database.ExecuteSqlInterpolatedAsync($"EXEC dbo.usp_UpdateStudentEmail @StudentId = {id}, @Email = {email}")
+What Fluent API methods map SaveChanges() Add/Modify/Delete operations to stored procedures instead of inline SQL?	InsertUsingStoredProcedure / UpdateUsingStoredProcedure / DeleteUsingStoredProcedure
+What does a SQL Server scalar function return, vs a table-valued function (TVF)?	Scalar: a single value (int, decimal, etc.), usable inline in SELECT/WHERE.<br>TVF: a result set (table), composable with JOIN/APPLY.
+Which Fluent API method maps both scalar functions and table-valued functions in EF Core?	modelBuilder.HasDbFunction(...)
+For a table-valued function mapping, what must the C# method's return type be, and how is it built?	IQueryable<TEntity>, built via FromExpression(() => MethodName(args))
+Can you use FromSqlRaw/FromSqlInterpolated to call a stored procedure inside a SELECT clause?	No — stored procedures cannot be used inside SELECT/WHERE; only functions (scalar/TVF) can be.
+What is the Code First approach in EF Core?	Writing POCO entity classes and a DbContext first, then letting EF Core Migrations generate/evolve the database schema from the code.
+What does POCO stand for?	Plain Old CLR Object — a class with no EF Core base class or attribute dependency required.
+Which method in DbContext is used to add Fluent API configuration, and when does it run?	protected override void OnModelCreating(ModelBuilder modelBuilder) — runs once when the model is built, not per query.
+PMC and CLI commands to create the very first EF Core migration named InitialCreate?	PMC: Add-Migration InitialCreate<br>CLI: dotnet ef migrations add InitialCreate
+PMC and CLI commands to apply pending migrations to the database?	PMC: Update-Database<br>CLI: dotnet ef database update
+PMC and CLI commands to remove the last migration (only if not yet applied)?	PMC: Remove-Migration<br>CLI: dotnet ef migrations remove
+PMC and CLI commands to roll the database back to a specific named migration?	PMC: Update-Database <MigrationName><br>CLI: dotnet ef database update <MigrationName>
+PMC and CLI commands to roll back ALL migrations (empty the schema)?	PMC: Update-Database 0<br>CLI: dotnet ef database update 0
+PMC and CLI commands to list all migrations and their applied status?	PMC: Get-Migration<br>CLI: dotnet ef migrations list
+PMC and CLI commands to generate a SQL script for migrations without applying them?	PMC: Script-Migration<br>CLI: dotnet ef migrations script (add --idempotent --output file.sql for a re-runnable script file)
+CLI command to drop the database entirely?	dotnet ef database drop
+What two methods does a generated Migration class contain?	Up() (applies the change) and Down() (reverts the change)
+What file always reflects the full current EF Core model and is used to compute the next migration's diff?	The <ContextName>ModelSnapshot.cs file
+Why should you never hand-edit or delete the ModelSnapshot file casually?	It will cause the next Add-Migration to compute an incorrect or empty diff, corrupting migration history.
+What table does EF Core use in the database to track which migrations have been applied?	__EFMigrationsHistory
+What is the key difference between context.Database.EnsureCreated() and Migrations?	EnsureCreated() creates the schema once with no history table and cannot evolve it later; Migrations provide versioned, incremental schema evolution via __EFMigrationsHistory.
+Can EnsureCreated() and Migrations be used together on the same database?	No — they are mutually exclusive strategies for the same database.
+What restriction applies to Remove-Migration / dotnet ef migrations remove?	It can only safely remove the most recently added migration, and only if it has not already been applied via Update-Database.
+List the three sources that build the EF Core model, from lowest to highest precedence.	Conventions, then Data Annotations, then Fluent API (Fluent API always wins conflicts).
+By convention, which property name is auto-detected as the primary key?	A property named Id or <ClassName>Id (e.g. StudentId for class Student).
+By convention, what database column nullability results from a non-nullable string property (under Nullable reference types)?	NOT NULL (required column)
+Data Annotation to mark a property as the primary key?	[Key]
+Data Annotation to make a property required (NOT NULL)?	[Required]
+Data Annotation to limit a string column's length?	[MaxLength(n)] (or [StringLength(n)])
+Data Annotation to exclude a property from being mapped to the database?	[NotMapped]
+Data Annotation to configure a property as an optimistic concurrency token (rowversion)?	[Timestamp]
+Data Annotation to rename the mapped table for an entity?	[Table("TableName", Schema = "dbo")]
+Data Annotation to rename the mapped column for a property?	[Column("ColumnName")]
+Data Annotation to explicitly declare a foreign key property for a navigation property?	[ForeignKey(nameof(NavigationProperty))]
+Fluent API to set a required max length on a property?	entity.Property(x => x.Name).IsRequired().HasMaxLength(100)
+Fluent API to create a unique index on a property?	entity.HasIndex(x => x.Email).IsUnique()
+Fluent API to configure a composite primary key?	modelBuilder.Entity<T>().HasKey(x => new { x.Key1, x.Key2 })
+Fluent API skeleton for a one-to-many relationship between Department and Student?	modelBuilder.Entity<Student>().HasOne(s => s.Department).WithMany(d => d.Students).HasForeignKey(s => s.DepartmentId)
+Fluent API skeleton for a one-to-one relationship between Student and StudentProfile?	modelBuilder.Entity<Student>().HasOne(s => s.Profile).WithOne(p => p.Student).HasForeignKey<StudentProfile>(p => p.StudentId)
+Fluent API skeleton for an implicit many-to-many relationship between Student and Course (EF Core 5+)?	modelBuilder.Entity<Student>().HasMany(s => s.Courses).WithMany(c => c.Students)
+How do you model a many-to-many relationship that needs extra columns (e.g. EnrollmentDate)?	Create an explicit join entity with a composite key and two separate one-to-many relationships, instead of the implicit HasMany().WithMany().
+What DeleteBehavior deletes dependent rows automatically when the principal row is deleted?	DeleteBehavior.Cascade
+What DeleteBehavior blocks deletion of a principal row if dependents still reference it?	DeleteBehavior.Restrict
+What DeleteBehavior sets the FK column to NULL when the principal is deleted (FK must be nullable)?	DeleteBehavior.SetNull
+What EF Core 10 feature lets you attach a name to a query filter and manage multiple filters independently on the same entity?	Named query filters, via HasQueryFilter("FilterName", predicate)
+Fluent API syntax to define a named query filter called "SoftDeleteFilter"?	modelBuilder.Entity<Student>().HasQueryFilter("SoftDeleteFilter", s => !s.IsDeleted)
+What happens if you call HasQueryFilter() twice on the same entity WITHOUT names (legacy/unnamed style)?	The second call overwrites the first filter entirely.
+In Code First vs DB First, which one treats the database as the source of truth?	Database First (scaffolding reads the DB to generate code); Code First treats the code/POCOs as the source of truth.
+Is "Model First" (EDMX designer) supported in EF Core?	No — EF Core has no visual designer; Model First is an EF6-only legacy approach.
+What is the N+1 query problem, and how do you avoid it?	Fetching N parent rows then issuing N extra queries to load related data per row (e.g. lazy access in a loop). Avoid with eager loading (.Include()) or projection (.Select()) to fetch in one round trip.
+What common connection-string issue causes "pre-login handshake"/certificate trust errors against a local dev SQL Server?	Missing TrustServerCertificate=True while SqlClient defaults to Encrypt=True and validates the certificate.
+Why should FromSqlInterpolated be preferred over FromSqlRaw when a query includes user/runtime input?	FromSqlInterpolated automatically parameterizes every {value}, eliminating SQL injection risk, while FromSqlRaw requires manual parameter discipline.
+What package must be referenced for `dotnet ef` design-time commands to work at all?	Microsoft.EntityFrameworkCore.Design (in the startup project)
+What happens to a migration's Up() method if you run dotnet ef migrations add without first saving POCO changes?	It generates an empty (or incomplete) migration, since EF Core detects no model changes to diff.
+What CLI/PMC flags target a specific DbContext when multiple contexts exist in a project?	CLI: --context <ContextName><br>PMC: -Context <ContextName>
+What CLI/PMC flags target a different startup project and context-holding project in a multi-project solution?	CLI: --startup-project <path> and --project <path><br>PMC: -StartupProject and -Project
+What is the purpose of seeding data via modelBuilder.Entity<T>().HasData(...)?	To bake static seed rows into a migration so they are inserted automatically when Update-Database runs.
+What SQL statement type does ExecuteDeleteAsync() generate compared to Remove()+SaveChangesAsync()?	A single DELETE executed directly against the database, versus Remove() marking an entity Deleted in the Change Tracker for SaveChanges to later generate a DELETE.
+What is the correct order of operations in the full migrations workflow?	Edit POCO classes -> Add-Migration <Name> -> review generated migration -> Update-Database (repeat as needed).
+What migration problem arises when two developers each run Add-Migration on diverging branches and then merge?	Migration conflicts: both migrations transform the model from the same baseline, producing a corrupted ModelSnapshot.cs or duplicate CreateTable calls; fix by resolving the snapshot and regenerating the newer migration.
+What error typically occurs when Update-Database runs against a database that was manually altered outside EF Core?	"There is already an object named '...' in the database" — fix by inspecting pending SQL with migrations script or reconciling the Up() method manually.

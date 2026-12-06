@@ -1,0 +1,92 @@
+What is SSMS?	SQL Server Management Studio — the primary GUI IDE to connect to, manage, and develop on SQL Server instances.
+Difference between Estimated and Actual Execution Plan?	Estimated plan uses statistics only (no execution, Ctrl+L); Actual plan runs the query and shows real row counts/timings (Ctrl+M).
+What does DDL stand for and give 3 examples?	Data Definition Language — CREATE, ALTER, DROP (also TRUNCATE).
+What does DML stand for and give 3 examples?	Data Manipulation Language — INSERT, UPDATE, DELETE (SELECT sometimes classed as DQL).
+What does TCL stand for and give 2 examples?	Transaction Control Language — BEGIN TRAN, COMMIT, ROLLBACK.
+WHERE vs HAVING — key difference?	WHERE filters individual rows before grouping and cannot use aggregates; HAVING filters groups after GROUP BY and can use aggregates.
+What data type should be preferred over DATETIME for new designs?	DATETIME2 — higher precision and wider date range than DATETIME.
+Difference between CHAR(n) and VARCHAR(n)?	CHAR is fixed-length (padded with spaces); VARCHAR is variable-length (stores only actual data + length overhead).
+Difference between VARCHAR and NVARCHAR?	NVARCHAR stores Unicode (2 bytes/char, supports all languages); VARCHAR stores non-Unicode (1 byte/char typically).
+What does the UNIQUE constraint allow that PRIMARY KEY does not?	UNIQUE allows one NULL value in SQL Server; PRIMARY KEY disallows NULL entirely.
+DELETE vs TRUNCATE — does TRUNCATE support WHERE?	No — TRUNCATE removes all rows only; DELETE supports a WHERE clause to filter rows.
+DELETE vs TRUNCATE — which fires triggers and resets IDENTITY?	DELETE fires AFTER DELETE triggers but does not reset IDENTITY; TRUNCATE does not fire triggers but does reset IDENTITY to its seed.
+What happens if TRUNCATE is attempted on a table referenced by a foreign key?	It fails — TRUNCATE cannot be used if the table is referenced by an active FOREIGN KEY constraint.
+What SQL produces: INSERT INTO T OUTPUT inserted.ID VALUES(...)	Inserts the row and returns the newly generated IDENTITY value (ID) from the inserted row via the OUTPUT clause.
+SCOPE_IDENTITY() vs @@IDENTITY — which is safer?	SCOPE_IDENTITY() — it's limited to the current session AND scope, so triggers that insert elsewhere don't corrupt the result like @@IDENTITY can.
+What does IDENT_CURRENT('table') return and why is it risky?	The last identity value for a specific table across ANY session — risky under concurrency since another session could generate a new value in between.
+How do you manually insert a specific value into an IDENTITY column?	SET IDENTITY_INSERT TableName ON; INSERT with explicit value; then SET IDENTITY_INSERT TableName OFF;
+How do you reset an IDENTITY seed to 0?	DBCC CHECKIDENT ('TableName', RESEED, 0);
+What is a SEQUENCE object and how does it differ from IDENTITY?	A standalone schema-scoped object that generates numbers independent of any table; unlike IDENTITY it can be shared across multiple tables and requires explicit NEXT VALUE FOR to get a value.
+What SEQUENCE options control cycling, restart point, and memory pre-allocation?	CYCLE (restart after MAXVALUE), ALTER SEQUENCE ... RESTART WITH (reset), CACHE n (pre-allocate values in memory for performance).
+What is a clustered index and how many can a table have?	An index whose leaf level IS the physically sorted data; only ONE clustered index is allowed per table.
+What does a non-clustered index's leaf level store, and how many are allowed?	A pointer (RID on a heap, or clustered key if one exists) back to the data row; up to 999 non-clustered indexes are allowed per table.
+What is a covering index?	A non-clustered index that includes (via INCLUDE) all columns needed by a query, avoiding an extra key/RID lookup.
+Why avoid indexing low-selectivity columns like Gender?	Because with only a few distinct values, the optimizer often ignores the index and performs a table scan anyway.
+What is the syntax to create a covering index with included columns?	CREATE NONCLUSTERED INDEX IX_name ON Table(KeyCol) INCLUDE (Col1, Col2);
+What is a local (#) temp table vs a global (##) temp table?	#Local is visible only to the creating session and auto-drops at session end; ##Global is visible to ALL sessions and drops when the creator session ends AND no other session references it.
+What is a table variable and how is it declared?	DECLARE @t TABLE (col INT); scoped to the current batch/procedure/function; goes out of scope automatically, no explicit DROP needed.
+Classic exam trivia about table variables and ROLLBACK?	The traditionally cited exam answer is that changes to a table variable are NOT rolled back by ROLLBACK TRANSACTION (though modern SQL Server behavior is more nuanced).
+What is a batch in T-SQL and is GO a T-SQL keyword?	A group of statements sent together for parsing/execution as one unit; GO is NOT a T-SQL keyword — it's a batch separator recognized only by client tools like SSMS/sqlcmd.
+Which CREATE statements must be the first statement in their batch?	CREATE PROCEDURE, CREATE FUNCTION, CREATE VIEW, CREATE TRIGGER.
+Do variables declared in one batch persist into the next batch (after GO)?	No — each batch has its own separate scope; DECLARE @x in batch 1 is invisible in batch 2.
+What does BEGIN TRY...END TRY / BEGIN CATCH...END CATCH do?	Implements structured exception handling — code in TRY is attempted; if an error occurs, control passes to the CATCH block.
+List the 6 error information functions valid inside CATCH.	ERROR_NUMBER(), ERROR_MESSAGE(), ERROR_SEVERITY(), ERROR_STATE(), ERROR_LINE(), ERROR_PROCEDURE().
+RAISERROR vs THROW — key differences?	RAISERROR supports printf-style placeholders (%s/%d) and requires a severity level; THROW (2012+, preferred) has no placeholders but can bare re-throw the original error with THROW;.
+Can bare THROW; (re-throw form) be used outside a CATCH block, and what's the minimum custom error number for THROW?	No, it causes a compile error outside CATCH; custom THROW error numbers must be 50000 or higher.
+What are the 4 ACID properties?	Atomicity, Consistency, Isolation, Durability.
+What is the syntax to create a partial rollback point in a transaction?	SAVE TRANSACTION SavePointName; then ROLLBACK TRANSACTION SavePointName; to undo only back to that point.
+Does COMMIT TRANSACTION let you commit only part of a transaction after a savepoint?	No — COMMIT always commits the entire transaction from BEGIN TRANSACTION; savepoints only control how far ROLLBACK can undo.
+What is the default transaction isolation level in SQL Server?	READ COMMITTED.
+Which isolation level prevents dirty reads, non-repeatable reads, AND phantom reads using locks?	SERIALIZABLE.
+Define dirty read, non-repeatable read, and phantom read.	Dirty read = reading another transaction's uncommitted changes; non-repeatable read = re-reading a row gives different data after a commit elsewhere; phantom read = re-running a range query returns a different row set.
+How does SNAPSHOT isolation avoid locking?	It uses row versioning stored in tempdb instead of locks, and requires ALLOW_SNAPSHOT_ISOLATION ON at the database level.
+What happens if you ROLLBACK a nested transaction in SQL Server?	Any ROLLBACK always rolls back the ENTIRE transaction regardless of nesting level — SQL Server does not support true independent nested transactions.
+What is the syntax to create a stored procedure with an optional parameter?	CREATE PROCEDURE dbo.Name @Param INT = DefaultValue AS BEGIN ... END;
+What must appear at BOTH the procedure definition and the EXEC call for an OUTPUT parameter to work?	The OUTPUT keyword — omitting it at the call site silently leaves the caller's variable unchanged.
+What data type can a stored procedure RETURN value hold, and how do you capture it?	A single INT status/error code only; DECLARE @Status INT; EXEC @Status = dbo.ProcName @params;
+What is CREATE OR ALTER and what version introduced it?	A single statement that creates or replaces an object (procedure/function/view/trigger) without a separate DROP, preserving existing permissions; introduced in SQL Server 2016 SP1.
+Name 3 advantages of stored procedures over ad-hoc SQL.	Cached/reusable execution plans (performance), controlled access via EXECUTE permission (security), reduced network traffic (single EXEC call vs full SQL text).
+Can a function perform INSERT/UPDATE/DELETE on permanent tables, or call EXEC/dynamic SQL?	No to both — functions must be free of side effects (except DML against local table variables inside multi-statement TVFs) and cannot call EXEC/dynamic SQL.
+What are the two categories of user-defined functions?	Scalar-valued functions (return a single value) and table-valued functions (return a table — inline or multi-statement).
+Why must UDF calls be schema-qualified (e.g. dbo.fn_Name())?	Unlike built-in functions, user-defined functions almost always require explicit schema qualification to be resolved and called correctly.
+Is CONCAT() or the + operator NULL-safe for string concatenation?	CONCAT() is NULL-safe (treats NULL as empty string); the + operator returns NULL if any operand is NULL.
+What does LEN('  Hello  ') return regarding leading/trailing spaces, and what counts all bytes?	LEN ignores TRAILING spaces but counts leading spaces (a trick question); DATALENGTH() counts all raw bytes including spaces.
+What does COUNT(*) count vs COUNT(column)?	COUNT(*) counts all rows including NULLs; COUNT(column) counts only non-NULL values in that column.
+What does DATEADD(MONTH, 6, '2024-01-01') return, and how does GETDATE() differ from GETUTCDATE()?	Returns 2024-07-01; GETDATE() returns server local date/time while GETUTCDATE() returns UTC time (useful for timezone-independent storage).
+What is the syntax to create a scalar-valued function?	CREATE FUNCTION dbo.fn_Name(@param TYPE) RETURNS TYPE AS BEGIN RETURN expression; END;
+Why can scalar UDFs hurt performance on large SELECT queries?	They are traditionally invoked row-by-row (RBAR) and not inlined by the optimizer, though SQL Server 2019+ Scalar UDF Inlining improves many simple cases.
+What is an inline table-valued function (ITVF)?	A TVF with a single RETURN (SELECT ...) statement and no BEGIN...END body; the optimizer expands/inlines it like a parameterized view.
+What is a multi-statement table-valued function (MSTVF)?	A TVF that declares a RETURNS @table TABLE(...) and populates it via INSERT inside BEGIN...END, allowing procedural logic.
+Why is an inline TVF generally faster than a multi-statement TVF?	The optimizer can inline/expand an ITVF into the calling query for full cost-based optimization, while an MSTVF is treated as an opaque black box with a fixed row estimate.
+What must appear at the end of a multi-statement TVF body even after INSERT populates the table?	An explicit RETURN; statement (with no value).
+How do you query a table-valued function named dbo.fn_EmployeesByDept(@DeptID)?	SELECT * FROM dbo.fn_EmployeesByDept(1);  -- parentheses are mandatory even in FROM clause
+What SSMS shortcut starts T-SQL debugging, and what does Step Into (F11) vs Step Over (F10) do?	Alt+F5 starts debugging; F11 (Step Into) enters a called procedure/function, F10 (Step Over) executes the line without entering it.
+What SSMS debug windows show local variable values and the call chain?	The Locals window (variable values) and the Call Stack window (nested procedure/function calls).
+What is a CTE and what is its scope?	A Common Table Expression — a temporary named result set defined with WITH, scoped only to the single statement immediately following it.
+What are the three parts of a recursive CTE?	An anchor member (base query), UNION ALL, and a recursive member that references the CTE itself.
+What is the default MAXRECURSION limit for a recursive CTE?	100 levels (can be changed with OPTION (MAXRECURSION n), where 0 = unlimited).
+What must be true about the anchor and recursive members' column lists in a recursive CTE?	They must return the same number of columns with compatible data types.
+CTE vs temp table — which is physically materialized with stored rows?	A temp table (physical rows in tempdb); a CTE just expands into the query each time it's referenced, with no independent storage.
+What does the MERGE statement do in one sentence?	Performs INSERT, UPDATE, and DELETE in a single statement by comparing a source to a target (an 'upsert' plus optional delete).
+What punctuation is mandatory at the end of a MERGE statement?	A terminating semicolon (;) — one of the few statements where SQL Server strictly enforces it.
+Explain WHEN MATCHED vs WHEN NOT MATCHED [BY TARGET] vs WHEN NOT MATCHED BY SOURCE in MERGE.	MATCHED = row in both (UPDATE/DELETE); NOT MATCHED BY TARGET = row only in source (INSERT); NOT MATCHED BY SOURCE = row only in target (UPDATE/DELETE, risk of accidental mass changes).
+What does the $action column return in a MERGE's OUTPUT clause?	The literal string 'INSERT', 'UPDATE', or 'DELETE' indicating what MERGE did to that row.
+How many WHEN MATCHED clauses are allowed in one MERGE statement?	Up to two (one UPDATE, one DELETE, differentiated by AND conditions).
+What does PIVOT do to data, and does it require an aggregate function?	Rotates unique row values from one column into multiple output columns; yes, it requires an aggregate function (SUM, COUNT, AVG, etc.).
+What does UNPIVOT do to data?	Reverses PIVOT — rotates columns of a table expression back into rows, with no aggregation needed.
+Must the column list in PIVOT's IN(...) clause be known at query-write time?	Yes — it must be static/hardcoded; a fully dynamic column set requires dynamic SQL (sp_executesql).
+What wrapper is required before applying PIVOT or UNPIVOT?	A derived table: FROM ( <source query> ) AS SourceAlias, since PIVOT/UNPIVOT operate on a table expression.
+What SQL clause is mandatory when using OFFSET...FETCH, and what word must follow FETCH NEXT n ROWS?	ORDER BY is mandatory; ONLY must follow FETCH NEXT n ROWS (e.g., FETCH NEXT 3 ROWS ONLY).
+What is the syntax to skip 3 rows and return the next 3 rows?	ORDER BY SomeColumn OFFSET 3 ROWS FETCH NEXT 3 ROWS ONLY;
+Can FETCH be used without OFFSET in SQL Server pagination?	No — OFFSET (even OFFSET 0 ROWS) must be present; FETCH alone is not legal.
+What pagination pitfall occurs with non-unique ORDER BY columns, and what's the pre-2012 paging alternative to OFFSET-FETCH?	Ties can cause rows to repeat/skip across pages; the pre-2012 alternative is ROW_NUMBER() OVER (ORDER BY ...) in a CTE, filtered with WHERE RowNum BETWEEN x AND y.
+What is a trigger and how is it invoked?	Code that automatically fires in response to a DML event (INSERT/UPDATE/DELETE); it cannot be invoked directly with EXEC.
+What do the INSERTED and DELETED pseudo-tables contain, and which are populated for UPDATE?	INSERTED holds new row values (INSERT/UPDATE); DELETED holds old row values (DELETE/UPDATE); for UPDATE, BOTH are populated simultaneously.
+AFTER trigger vs INSTEAD OF trigger — where can each be created, and how many per event?	AFTER: tables only, multiple allowed per event (orderable via sp_settriggerorder). INSTEAD OF: tables AND views, only ONE allowed per DML event.
+Does a trigger fire once per row or once per statement?	Once per statement — inserted/deleted can contain 0, 1, or many rows, so trigger logic must be set-based, not scalar.
+What does IF UPDATE(ColumnName) check inside a trigger?	Whether a specific column was part of the UPDATE statement's column list, letting the trigger react only to relevant column changes.
+Does an INSTEAD OF DELETE trigger automatically let the delete happen afterward?	No — the original DELETE never runs unless the trigger body explicitly re-issues it.
+How do you temporarily disable a trigger without dropping it, and what controls trigger self-recursion?	DISABLE TRIGGER trg_name ON TableName; disables it; the database's RECURSIVE_TRIGGERS option controls self-firing recursion.
+Stored procedure vs trigger — how is each invoked?	A stored procedure is explicitly invoked with EXEC; a trigger fires automatically in response to a DML event, never called directly.
+What is the key difference between MERGE and separate INSERT/UPDATE/DELETE statements regarding atomicity?	MERGE performs all operations in a single statement/plan; separate statements need an explicit transaction wrapper to achieve the same atomicity.
+Name one scenario best suited to an inline TVF versus a stored procedure.	A reusable parameterized filter used inside joins/SELECTs, e.g., dbo.fn_EmployeesByDept(@DeptID), versus a stored procedure for encapsulated business operations with DML/transactions.

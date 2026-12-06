@@ -1,0 +1,92 @@
+What question does Authentication answer?	"Who are you?" — it verifies identity (credentials, tokens, certificates).
+What question does Authorization answer?	"What are you allowed to do?" — it verifies permissions/rights after authentication.
+Which happens first: Authentication or Authorization?	Authentication always happens first; Authorization depends on the authenticated identity.
+What HTTP status code indicates failed Authentication?	401 Unauthorized
+What HTTP status code indicates failed Authorization?	403 Forbidden
+Which ASP.NET Core middleware must be registered before UseAuthorization()?	UseAuthentication() — order matters; Authentication must precede Authorization in the pipeline.
+What is ASP.NET Core Identity?	A membership system providing login, user/role management, password hashing, and claims storage, typically backed by EF Core (AspNetUsers, AspNetRoles tables).
+What class manages user creation, passwords, and roles in ASP.NET Core Identity?	UserManager<TUser>
+What new passwordless authentication feature did .NET 10 add to ASP.NET Core Identity?	Built-in passkey (WebAuthn/FIDO2) registration and sign-in via SignInManager<TUser>.PasskeySignInAsync, as an optional modern alternative/addition to password and JWT/cookie-based auth, not a replacement for it.
+What is a JWT (JSON Web Token)?	A compact, self-contained, stateless token used to transmit claims between parties, consisting of Header.Payload.Signature.
+What are the three parts of a JWT?	Header (algorithm & type), Payload (claims like sub, role, exp), and Signature (cryptographic hash verifying integrity).
+Why are JWTs considered stateless?	The server does not store session data; it validates the token's signature and claims on every request instead of checking server-side session state.
+What header is used to send a JWT with an HTTP request?	Authorization: Bearer <token>
+What does [Authorize] do when applied to a controller or action?	Restricts access to authenticated (and optionally role/policy-authorized) users only.
+What does [AllowAnonymous] do?	Allows anonymous access to a specific action, overriding an [Authorize] attribute applied at the controller level.
+How do you restrict an action to users in the "Admin" or "Manager" role?	[Authorize(Roles = "Admin,Manager")] — comma-separated roles act as OR.
+How do you apply claims/policy-based authorization to an action?	[Authorize(Policy = "PolicyName")], where the policy is defined via AddAuthorization(options => options.AddPolicy(...)) in Program.cs.
+What is the key difference between role-based and claims-based authorization?	Role-based checks membership in a named role (coarse-grained); claims-based checks arbitrary key-value claims via policies (fine-grained, more flexible).
+Internally, what is a "role" implemented as in ASP.NET Core's claims system?	A claim of type ClaimTypes.Role — role-based authorization is a subset of claims-based authorization.
+What is the Same-Origin Policy (SOP)?	A browser security rule that blocks a web page from making requests to a different origin (scheme+host+port) than the one that served it, unless explicitly allowed.
+What is CORS?	Cross-Origin Resource Sharing — a mechanism where the server sends Access-Control-Allow-* headers to let the browser permit specific cross-origin requests; it is enforced by the browser.
+What two ASP.NET Core calls are needed to enable CORS?	builder.Services.AddCors(...) to define a policy, and app.UseCors("PolicyName") in the middleware pipeline.
+Where must app.UseCors() be placed relative to UseAuthorization() and MapControllers()?	Before UseAuthorization() and before endpoint mapping (MapControllers()), and after UseRouting().
+What is a CORS preflight request?	An automatic browser-sent OPTIONS request (for non-simple requests) asking the server which methods/headers are allowed, before sending the real cross-origin request.
+What CORS method allows requests from any domain?	AllowAnyOrigin()
+Can AllowAnyOrigin() be combined with AllowCredentials()?	No — ASP.NET Core throws an InvalidOperationException; wildcard origin plus credentials is a security hole.
+Which CORS method restricts requests to specific trusted domains?	WithOrigins("https://example.com", ...)
+What does TLS/SSL provide for network communication?	Encryption (confidentiality), integrity, and server authenticity for data in transit between client and server.
+What does HTTPS mean?	HTTP running over TLS/SSL encryption.
+Which middleware redirects plain HTTP requests to HTTPS in ASP.NET Core?	app.UseHttpsRedirection()
+What default HTTP status code does UseHttpsRedirection() use for the redirect?	307 Temporary Redirect
+What does HSTS stand for and what does it do?	HTTP Strict Transport Security — instructs browsers (via the Strict-Transport-Security header) to only ever use HTTPS for the site for a specified duration, even if the user requests http://.
+Which middleware adds the Strict-Transport-Security header?	app.UseHsts()
+Why should UseHsts() NOT be enabled in the Development environment?	Browsers cache the HSTS policy, which can block plain-HTTP localhost testing for the configured max-age duration.
+What CLI command trusts a local development HTTPS certificate?	dotnet dev-certs https --trust
+Why is storing a connection string in appsettings.json risky?	appsettings.json is typically committed to source control, exposing credentials to all contributors and permanently in git history.
+What tool stores secrets outside the project folder for local development only?	The Secret Manager / User Secrets (dotnet user-secrets)
+What command initializes User Secrets for a project?	dotnet user-secrets init
+What command sets a connection string secret using User Secrets?	dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<value>"
+How do you represent nested configuration keys (like ConnectionStrings:DefaultConnection) in an environment variable name?	Using a double underscore "__" instead of a colon, e.g., ConnectionStrings__DefaultConnection
+What Azure service securely stores secrets, keys, and certificates for production apps?	Azure Key Vault (an app typically authenticates to it via Managed Identity / DefaultAzureCredential, avoiding any stored secret).
+What is SQL Injection?	An attack where untrusted input is inserted into a SQL query/string, altering its logic to bypass auth, leak data, or execute unintended commands.
+Why does the input ' OR '1'='1 bypass a vulnerable login query?	It turns the WHERE clause into a condition that is always true (e.g., WHERE UserName='' OR '1'='1'), returning all rows regardless of actual credentials.
+What is the primary defense against SQL Injection in ADO.NET?	Parameterized queries — using SqlParameter objects (cmd.Parameters.Add) instead of concatenating user input into the SQL string.
+Why are parameterized queries safe from SQL injection?	The parameter value is sent to the database separately from the query text, so it is always treated as data, never as executable SQL syntax.
+Are stored procedures automatically immune to SQL injection?	No — only if they use parameters properly; a procedure that builds dynamic SQL via internal string concatenation is still vulnerable.
+Which EF Core method is vulnerable to SQL injection if misused with string concatenation?	FromSqlRaw (and ExecuteSqlRaw) — safe only when used with parameter placeholders, not concatenated strings.
+Is input validation a substitute for parameterized queries?	No — it is a secondary defense-in-depth layer, never a replacement for parameterization.
+What is the Principle of Least Privilege (PoLP)?	Every login/user/account should be granted only the minimum permissions necessary to perform its function, nothing more.
+Should a production application's SQL login be a member of sysadmin or db_owner?	No — this violates least privilege; grant only the specific permissions (SELECT/INSERT/UPDATE/EXECUTE) the app actually needs.
+What T-SQL statement grants a permission to a user or role?	GRANT (e.g., GRANT SELECT ON dbo.Employees TO AppUser;)
+What T-SQL statement explicitly blocks a permission, overriding any GRANT?	DENY
+What T-SQL statement removes a previously granted or denied permission?	REVOKE — returns the permission to an unspecified/undefined state.
+Between GRANT and DENY, which one takes precedence?	DENY always takes precedence over GRANT, even if the GRANT comes from a different role membership.
+What command adds a user to a database role?	ALTER ROLE RoleName ADD MEMBER UserName;
+What is Dynamic SQL?	A SQL statement whose full text is built/assembled as a string at runtime and then executed, instead of being a static pre-written query.
+What is the main risk of building dynamic SQL via string concatenation?	SQL injection — unsanitized input becomes part of the executable SQL syntax rather than being treated as data.
+What stored procedure safely executes dynamic SQL with parameters?	sp_executesql
+Give the basic syntax for calling sp_executesql with a parameter.	EXEC sp_executesql @SQL, N'@Param TYPE', @Param = value;
+Why is sp_executesql generally preferred over EXEC(string) for dynamic SQL?	It accepts typed parameters (resistant to injection for data values) and allows SQL Server to cache/reuse the execution plan for better performance.
+Can parameters in sp_executesql represent table or column names?	No — identifiers (table/column names) cannot be parameterized; use a validated whitelist plus QUOTENAME() to escape them instead.
+What is the purpose of signing a stored procedure with a certificate?	To grant it elevated permissions (via a certificate-mapped user) only for the duration of that module's execution, without granting the real end user direct table permissions.
+What T-SQL statement signs a stored procedure with a certificate?	ADD SIGNATURE TO <procedure_name> BY CERTIFICATE <certificate_name> WITH PASSWORD = '...';
+What T-SQL statement creates a certificate?	CREATE CERTIFICATE <name> ENCRYPTION BY PASSWORD = '...' WITH SUBJECT = '...', EXPIRY_DATE = '...';
+How do you create a database user mapped from a certificate?	CREATE USER <user_name> FROM CERTIFICATE <certificate_name>;
+Can a certificate-mapped database user log in to SQL Server directly?	No — it has no login; it exists purely to hold permissions borrowed by signed modules.
+What happens to a stored procedure's certificate signature after ALTER PROCEDURE?	The signature is automatically dropped because the module definition changed; it must be re-signed with ADD SIGNATURE.
+How does certificate signing preserve auditability compared to EXECUTE AS?	It keeps the real caller's identity/context intact while only borrowing the certificate-user's permissions for that module, unlike EXECUTE AS which fully switches context.
+What is impersonation in SQL Server?	Temporarily executing statements as another principal's security context (without needing its password) using EXECUTE AS.
+What T-SQL statement impersonates a server-level login?	EXECUTE AS LOGIN = 'LoginName';
+What T-SQL statement impersonates a database-level user?	EXECUTE AS USER = 'UserName';
+What T-SQL statement reverts back to the original (previous) security context after impersonation?	REVERT;
+What risk arises if REVERT is forgotten after EXECUTE AS, especially with connection pooling?	The session keeps running under the impersonated/elevated context, and a pooled connection could carry that context over to the next unrelated caller.
+What clause lets a stored procedure always run under a specific user's context regardless of caller?	WITH EXECUTE AS 'UserName' (or SELF/OWNER/CALLER) in the CREATE/ALTER PROCEDURE statement.
+What is Ownership Chaining in SQL Server?	When all objects in an access chain (e.g., a procedure and the table it references) share the same owner, SQL Server skips permission checks on the underlying objects beyond the first.
+What is Cross-Database Ownership Chaining?	Ownership chaining extended across database boundaries — if a procedure in DB A and a table it references in DB B are owned by the same login, access checks on the DB B table can be skipped.
+What query checks whether cross-database ownership chaining is enabled for each database?	SELECT name, is_db_chaining_on FROM sys.databases;
+What sp_configure option controls cross-database ownership chaining at the SERVER/instance level?	cross db ownership chaining (EXEC sp_configure 'cross db ownership chaining', 0/1; RECONFIGURE;)
+What ALTER DATABASE statement enables cross-database ownership chaining for ONE specific database?	ALTER DATABASE <dbname> SET DB_CHAINING ON;
+What is the Microsoft-recommended best practice for cross-database ownership chaining?	Keep the instance-level setting OFF (0), and enable DB_CHAINING ON only for the specific databases that truly require it.
+Why is enabling cross-database ownership chaining instance-wide considered a security risk?	A user with elevated rights in one database could potentially access or escalate into other databases on the same instance owned by the same login, risking a path to sysadmin.
+What does the TRUSTWORTHY database property control?	Whether a database's modules (procedures using EXECUTE AS, CLR assemblies, etc.) are trusted to access resources outside the database using an impersonated/chained context.
+What is the recommended default setting for the TRUSTWORTHY database property?	OFF — enabling it is a known privilege-escalation vector, especially if the database owner is later added to sysadmin.
+What statement sets a database's TRUSTWORTHY property to ON?	ALTER DATABASE <dbname> SET TRUSTWORTHY ON;
+After changing a value with sp_configure, what command must be run to apply it?	RECONFIGURE;
+Fix this vulnerable C# code: string query = "SELECT * FROM Users WHERE UserName='" + userName + "'";	Use a parameterized query: string query = "SELECT * FROM Users WHERE UserName=@UserName"; cmd.Parameters.Add("@UserName", SqlDbType.NVarChar).Value = userName;
+Which EF Core raw-SQL method is SAFE when passing values, and how?	FromSqlRaw("...WHERE UserName={0}", userName) — using placeholder syntax instead of string concatenation.
+Which EF Core raw-SQL method auto-parameterizes interpolated C# expressions safely?	FromSqlInterpolated($"SELECT * FROM Users WHERE UserName = {userName}")
+What does ClockSkew = TimeSpan.Zero do in JWT TokenValidationParameters?	Removes the default ~5 minute grace period on token expiry, enforcing strict expiration checking.
+What class represents the signing key used to validate a JWT's signature in ASP.NET Core?	SymmetricSecurityKey (wrapping the secret key bytes), used with SigningCredentials and HmacSha256.
+What is the difference between a role-based [Authorize(Roles="Admin,Manager")] and listing two separate [Authorize(Roles="Admin")] [Authorize(Roles="Manager")] attributes?	A single attribute with a comma-separated list is an OR (user needs ANY listed role); stacking multiple [Authorize] attributes requires the user to satisfy ALL of them (AND).
+What happens if an action has no [Authorize] attribute and there is no global authorization filter?	The action is accessible to anonymous (unauthenticated) users by default.

@@ -1,0 +1,89 @@
+What is a service layer in a layered architecture?	A layer between Controller and Repository/DAL that encapsulates business logic, validation, and orchestration of data operations.
+What is the typical layered architecture flow in ASP.NET Core Web API?	Controller -> Service -> Repository/DAL -> Database
+What is Separation of Concerns (SoC)?	A design principle where a program is divided into distinct sections, each handling one specific concern (e.g., HTTP, business logic, data access).
+Why should a Controller depend on an interface (e.g., IProductService) rather than a concrete class?	It follows the Dependency Inversion Principle, enabling loose coupling, easier testing via mocking, and swappable implementations via DI.
+What does ControllerBase provide that Controller does not need for Web API?	ControllerBase omits view-support features (like Razor views); it is the recommended base class for API-only controllers.
+What is Dependency Injection (DI)?	A design pattern where an object's dependencies are provided (injected) from an external source (the IoC container) rather than created internally.
+What is Constructor Injection?	Supplying a class's dependencies as constructor parameters; the DI container resolves and injects them automatically.
+What does AddScoped register?	A service lifetime that creates one instance per HTTP request (same instance reused within that request).
+What does AddTransient register?	A service lifetime that creates a brand-new instance every time the service is requested/injected.
+What does AddSingleton register?	A service lifetime that creates one instance for the entire lifetime of the application, shared across all requests.
+Which DI lifetime is DbContext registered with by default via AddDbContext?	Scoped
+What problem occurs if a Singleton service injects a Scoped service?	A "captive dependency" error: "Cannot consume scoped service from singleton."
+Which DI lifetime is most appropriate for a repository/service that uses EF Core's DbContext?	Scoped (or Transient), never Singleton.
+What attribute enables automatic model validation and binding source inference on a Web API controller?	[ApiController]
+What does [Route("api/[controller]")] resolve to for a class named ProductsController?	api/products ([controller] token is replaced by the class name minus "Controller")
+What HTTP verb and CRUD operation does GET correspond to?	Read
+What HTTP verb and CRUD operation does POST correspond to?	Create
+What HTTP verb and CRUD operation does PUT correspond to?	Update (full replace)
+What HTTP verb and CRUD operation does DELETE correspond to?	Delete
+What HTTP verb and CRUD operation does PATCH correspond to?	Partial update
+Is GET idempotent and safe?	Yes to both - it does not modify server state and repeated calls return the same result.
+Is POST idempotent?	No - repeated POST calls typically create multiple new resources.
+Is PUT idempotent?	Yes - calling it multiple times with the same data results in the same end state.
+Is DELETE idempotent?	Yes - the end server state after multiple deletes of the same resource is the same (though response codes may differ: 204 then 404).
+Is PATCH guaranteed idempotent?	No, not guaranteed, though it is often implemented idempotently depending on the operation.
+What status code should a successful GET request return?	200 OK
+What status code should a successful POST (resource created) return?	201 Created
+What status code should a successful PUT/DELETE with no response body return?	204 No Content
+What status code indicates invalid client input (e.g., failed validation)?	400 Bad Request
+What status code indicates the requested resource does not exist?	404 Not Found
+What status code indicates an unhandled server-side exception?	500 Internal Server Error
+What status code indicates missing/invalid authentication?	401 Unauthorized
+What status code indicates the user is authenticated but lacks permission?	403 Forbidden
+What status code indicates a conflict with the current state of the resource (e.g., duplicate key)?	409 Conflict
+What HTTP header should accompany a 201 Created response?	Location - pointing to the URI of the newly created resource.
+What does [FromBody] do?	Instructs the model binder to deserialize the HTTP request body (e.g., JSON) into the action method's parameter.
+Is [FromBody] required explicitly when using [ApiController]?	No - it is inferred automatically for complex reference-type parameters, but can still be written explicitly for clarity.
+What happens automatically when ModelState is invalid in a controller marked [ApiController]?	The framework automatically returns 400 Bad Request with a ValidationProblemDetails body before the action method executes.
+Which ControllerBase method returns 201 Created with a Location header pointing to another action?	CreatedAtAction(nameof(ActionName), new { id }, value)
+Which ControllerBase method returns 204 No Content?	NoContent()
+Which ControllerBase method returns 404 Not Found?	NotFound()
+Which ControllerBase method returns 400 Bad Request?	BadRequest() or BadRequest(ModelState)
+Which ControllerBase method returns 200 OK with a body?	Ok(value)
+What does ActionResult<T> allow a controller action to do?	Return either the typed value directly (implicitly wrapped as 200 OK) or an IActionResult like NotFound() or BadRequest().
+What is the main difference between PUT and PATCH?	PUT replaces the entire resource (all fields required); PATCH updates only the specified fields, leaving others untouched.
+What happens to fields omitted in a PUT request body?	They are treated as reset to their default value, since PUT represents a full replacement.
+Name three operations used in a JSON Patch document.	replace, add, remove (also: copy, move, test)
+What is REST (expanded)?	Representational State Transfer - an architectural style for designing resource-oriented, stateless networked APIs.
+What does "statelessness" mean in REST?	The server stores no client session state between requests; each request must contain all information needed to process it.
+What is a resource-based URI? Give a good vs bad example.	A URI that identifies a noun/resource, e.g. GET /api/products/5 (good) vs GET /api/getProduct?id=5 (bad, verb-based).
+What does HATEOAS stand for?	Hypermedia As The Engine Of Application State
+What does HATEOAS add to API responses?	Hyperlinks to related resources/actions so clients can dynamically discover available operations.
+Is HATEOAS mandatory for a RESTful API in this course's context?	No - most practical Web APIs operate at Richardson Maturity Model Level 2 (verbs + status codes) without full HATEOAS.
+What is Richardson Maturity Model Level 2?	Multiple resource URIs + proper HTTP verbs + proper status codes (where most real-world Web APIs operate).
+What is attribute routing?	Declaring routes directly on controller classes and action methods using attributes like [Route] and [HttpGet].
+What is conventional (convention-based) routing?	Defining route patterns centrally in Program.cs using app.MapControllerRoute(), mainly used in MVC apps with views.
+Is attribute routing mandatory when using [ApiController]?	Yes - [ApiController] requires attribute routing.
+What does the route constraint {id:int} enforce?	The route parameter named id must be an integer value.
+What does the route constraint {id:guid} enforce?	The route parameter named id must be a valid GUID.
+What is a Minimal API in ASP.NET Core?	A way to define HTTP endpoints directly on the WebApplication object using methods like MapGet/MapPost, without controller classes.
+Which method registers a GET endpoint in Minimal APIs?	app.MapGet(pattern, handler)
+Which method registers a POST endpoint in Minimal APIs?	app.MapPost(pattern, handler)
+Which method registers a PUT endpoint in Minimal APIs?	app.MapPut(pattern, handler)
+Which method registers a DELETE endpoint in Minimal APIs?	app.MapDelete(pattern, handler)
+Which method registers a PATCH endpoint in Minimal APIs?	app.MapPatch(pattern, handler)
+What does app.MapGroup("/api/products") do?	Groups related Minimal API endpoints under a common route prefix and shared metadata (tags, filters, auth).
+In Minimal APIs, how are route parameters bound to handler arguments?	By matching parameter names between the route pattern (e.g. {id}) and the handler's lambda/method parameter.
+In Minimal APIs, how is a DI-registered service injected into an endpoint handler?	By adding it as a parameter to the handler delegate; it is inferred as [FromServices] automatically.
+What Results method returns 201 Created in Minimal APIs?	Results.Created(uri, value)
+What Results method returns 204 No Content in Minimal APIs?	Results.NoContent()
+What Results method returns 404 Not Found in Minimal APIs?	Results.NotFound()
+What Results method returns 200 OK in Minimal APIs?	Results.Ok(value)
+What is one key advantage of Minimal APIs over controller-based Web APIs?	Less boilerplate - no controller class required, concise functional-style endpoint definitions.
+What is one key advantage of controller-based Web APIs over Minimal APIs?	Automatic model validation via [ApiController] and a richer filter pipeline (Action Filters), beneficial for larger/complex APIs.
+What is OpenAPI?	A specification (JSON/YAML document) describing an API's endpoints, parameters, request/response schemas, and authentication.
+What is Swagger UI?	An interactive web page, generated from an OpenAPI document, that lets users browse and test API endpoints in a browser.
+What NuGet package is the classic/most widely used tool for generating OpenAPI docs plus Swagger UI?	Swashbuckle.AspNetCore
+Which three calls set up Swashbuckle with Swagger UI in Program.cs?	AddSwaggerGen() (register), UseSwagger() (serve JSON spec), UseSwaggerUI() (serve interactive UI)
+Since which .NET version does ASP.NET Core include a built-in OpenAPI generator?	.NET 9 (via the Microsoft.AspNetCore.OpenApi package); it is the default in the .NET 10 Web API project template
+Which two calls set up the built-in Microsoft.AspNetCore.OpenApi generator?	builder.Services.AddOpenApi() and app.MapOpenApi()
+Does Microsoft.AspNetCore.OpenApi ship with a bundled Swagger UI?	No - it only generates the OpenAPI JSON spec; a UI (Swagger UI or Scalar) must be added separately.
+What endpoint does Swashbuckle's UseSwagger() serve the OpenAPI document at by default?	/swagger/v1/swagger.json
+What endpoint does the built-in app.MapOpenApi() serve the OpenAPI document at by default?	/openapi/v1.json
+What header must be set when sending a JSON body in Postman for POST/PUT?	Content-Type: application/json
+What should a DELETE request's Postman test confirm when the resource does not exist?	Status 404 Not Found
+What is the purpose of the repository/DAL layer?	To handle direct data access/persistence operations (e.g., via EF Core DbContext or ADO.NET), isolated from business logic.
+Why is a DTO (Data Transfer Object) used instead of exposing the EF Core entity directly?	To control exactly what data is sent over the wire, decoupling the API contract from the internal database schema.
+What Data Annotation attribute marks a property as mandatory for validation?	[Required]
+What Data Annotation attribute restricts a numeric property to a value range?	[Range(min, max)]
