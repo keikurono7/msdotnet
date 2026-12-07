@@ -47,7 +47,7 @@
   - [5.10 Null-coalescing / Null-conditional Operators](#510-null-coalescing--null-conditional-operators)
   - [5.11 Target-typed new](#511-target-typed-new)
   - [5.12 Switch Expressions](#512-switch-expressions)
-  - [5.13 C# 14 Highlights (Current — ships with .NET 10)](#513-c-14-highlights-current--ships-with-net-10)
+  - [5.13 C# 14 Highlights](#513-c-14-highlights)
 
 **Day 3**
 - [6. Delegates](#6-delegates)
@@ -987,8 +987,8 @@ string dayName = dayNumber switch
 };
 ```
 
-### 5.13 C# 14 Highlights (Current — ships with .NET 10)
-> **C# 14 is the latest C# language version** (ships with **.NET 10**, used with **Visual Studio 2026**). It builds on everything above (var, pattern matching, records, etc. are all still valid and current) — these are the newest additions worth knowing for the exam.
+### 5.13 C# 14 Highlights
+> C# 14 ships with .NET 10. It builds on everything above (var, pattern matching, records, etc. are all still valid and current) — these are the newest additions worth knowing for the exam.
 
 **a) The `field` keyword — backing field without declaring one**
 Inside a property accessor, `field` refers to a compiler-synthesized backing field, so you no longer need to declare a private field manually just to add validation/logic to one accessor.

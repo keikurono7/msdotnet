@@ -100,7 +100,7 @@ if (result.Succeeded)
 
 > In **Web API** scenarios, ASP.NET Core Identity is typically used **only** for user/role storage and password management; the actual request authentication is performed via **JWT Bearer tokens** (not cookies), because APIs are stateless.
 
-> **📌 .NET 10 update — Passkeys (WebAuthn) as a modern alternative to passwords:** Starting with **.NET 10**, ASP.NET Core Identity ships **built-in support for passkey registration and sign-in** based on the W3C **Web Authentication API (WebAuthn)**/FIDO2 standards (`SignInManager<TUser>.PasskeySignInAsync(...)`, `IPasskeyHandler<TUser>`, `IdentityPasskeyOptions`). Passkeys use public-key cryptography — the private key never leaves the user's device (platform authenticator such as Windows Hello/Touch ID, or a security key), so the server only ever stores a public key, eliminating password-database breach risk and resisting phishing. Supported scenarios include adding a passkey to an existing password-based account, fully passwordless account creation, and passwordless sign-in. As of .NET 10 this is **scoped to Identity authentication scenarios** (not a general-purpose WebAuthn library), has no attestation validation by default, is not a second factor (2FA), and only the **Blazor Web App** project template wires it up out of the box for other project types you configure it manually. **This is an optional, additive capability** — it does **not** replace JWT Bearer auth for Web APIs or cookie-based Identity sign-in covered in this module; passkeys are primarily relevant to browser-based (Razor Pages/MVC/Blazor) sign-in UIs, while stateless Web APIs still rely on JWT Bearer tokens as described in Section 1.3 below.
+> **Passkeys (WebAuthn) — new in .NET 10:** ASP.NET Core Identity now ships built-in support for passkey registration and sign-in based on the WebAuthn/FIDO2 standard (`SignInManager<TUser>.PasskeySignInAsync(...)`, `IPasskeyHandler<TUser>`). The private key never leaves the user's device (Windows Hello, Touch ID, a security key), so the server only stores a public key — this eliminates password-database breach risk and resists phishing. It's an **optional, additive** capability scoped to browser-based sign-in UIs (only the Blazor Web App template wires it up by default); it does **not** replace JWT Bearer auth for Web APIs, which still use the flow in Section 1.3 below.
 
 ### 1.3 JWT Bearer Tokens
 
@@ -856,6 +856,8 @@ GO
 
 ### Syntax
 
+`EXECUTE AS` switches the session's security context; `REVERT` switches it back:
+
 ```sql
 -- Impersonate at the LOGIN (server) level
 EXECUTE AS LOGIN = 'SomeLogin';
@@ -876,6 +878,8 @@ REVERT;
 - Requires the `IMPERSONATE` permission on the target login/user (`GRANT IMPERSONATE ON USER::SomeUser TO Caller;`), or the caller must have elevated rights (e.g., `CONTROL SERVER`, `sysadmin`).
 
 ### Usage inside a stored procedure (an alternative to certificate signing)
+
+Instead of impersonating interactively, a procedure can declare its execution context permanently with `WITH EXECUTE AS`:
 
 ```sql
 CREATE PROCEDURE dbo.GetSensitiveData
@@ -924,6 +928,8 @@ If cross-database ownership chaining is enabled **instance-wide**, **any** datab
 
 ### Checking current status
 
+Query `sys.databases` to see which databases currently have cross-database chaining turned on:
+
 ```sql
 SELECT name, is_db_chaining_on
 FROM sys.databases;
@@ -933,6 +939,7 @@ FROM sys.databases;
 ### Enabling / Disabling at the SERVER (instance) level
 
 ```sql
+-- sp_configure toggles the server-wide option; RECONFIGURE applies it
 -- Enable cross-db ownership chaining for ALL databases on the instance (NOT recommended)
 EXEC sp_configure 'cross db ownership chaining', 1;
 RECONFIGURE;
@@ -958,6 +965,8 @@ ALTER DATABASE ReportingDB SET DB_CHAINING ON;
 `sp_configure 'cross db ownership chaining'` requires membership in the **sysadmin** fixed server role, and `RECONFIGURE` is required to apply the change at runtime.
 
 ### The `TRUSTWORTHY` database property
+
+`TRUSTWORTHY` is a separate database-level flag that, combined with ownership chaining or `EXECUTE AS`, lets a database's modules reach outside their own database using the elevated context of a trusted login — it should stay off unless a specific module genuinely needs it:
 
 ```sql
 -- Mark a database as TRUSTWORTHY (allows its modules to access external resources

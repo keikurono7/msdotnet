@@ -1,7 +1,7 @@
 # Infosys DSE Foundation Training — FA1 Study Pack
 
 **Scope:** All modules up to and including *Securing the Backend Layers*, from Basic C# Programming through ASP.NET Core Web API and EF Core hands-on topics.
-**Target environment:** .NET 10 (LTS, supported until Nov 2028), C# 14, EF Core 10, ASP.NET Core 10, Visual Studio 2026.
+**Target environment:** .NET 10, C# 14, EF Core 10, ASP.NET Core 10.
 **Goal:** Deep enough coverage of every syllabus topic to score 100/100 on the FA — each module note is self-sufficient; you shouldn't need another source.
 
 ---

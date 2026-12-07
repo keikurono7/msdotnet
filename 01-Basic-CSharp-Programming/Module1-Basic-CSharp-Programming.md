@@ -2,7 +2,7 @@
 
 > Infosys DSE Foundation — Formative Assessment prep. Covers Day 1–Day 4 syllabus in full depth.
 > Read top to bottom once, then use the **Likely FA/Exam questions** blocks at the end of each topic for quick recall.
-> **Environment for this course:** .NET 10 (LTS, released Nov 2025, supported until Nov 2028), C# 14, Visual Studio 2026 — the current versions at time of writing. Code examples use the classic explicit `class Program { static void Main() }` style for teaching clarity even though modern project templates default to top-level statements.
+> Targets .NET 10 / C# 14. Code examples use the classic explicit `class Program { static void Main() }` style for teaching clarity even though modern project templates default to top-level statements.
 
 ---
 

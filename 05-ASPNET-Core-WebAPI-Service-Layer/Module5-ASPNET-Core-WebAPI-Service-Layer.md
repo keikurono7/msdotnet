@@ -1,8 +1,7 @@
 # Module 5: Developing Service Layer using ASP.NET Core Web API
 
 > Infosys DSE Foundation — Exam-prep study notes (Day 1 + Day 2 combined)
-> Verified against current Microsoft Learn documentation (ASP.NET Core 8/9/10 syntax, Minimal APIs, Swashbuckle/Microsoft.AspNetCore.OpenApi).
-> **Environment for this module: .NET 10 / ASP.NET Core 10 (C# 14, Visual Studio 2026).** .NET 10 is the **current LTS (Long Term Support) release**, supported until **November 10, 2028**. All `TargetFramework` values in project files should read `net10.0`. New Web API projects created from the template (`dotnet new webapi` or Visual Studio's "ASP.NET Core Web API" template) use the **built-in `Microsoft.AspNetCore.OpenApi`** package (`AddOpenApi()`/`MapOpenApi()`) by default — **not** Swashbuckle — but Swashbuckle (`Swashbuckle.AspNetCore`) and NSwag remain valid, supported choices when a bundled Swagger UI is required (see §8.5/§13).
+> Targets .NET 10 / ASP.NET Core 10 / C# 14 — project files use `net10.0`. New Web API projects use the built-in `Microsoft.AspNetCore.OpenApi` package (`AddOpenApi()`/`MapOpenApi()`) by default instead of Swashbuckle, but Swashbuckle (`Swashbuckle.AspNetCore`) and NSwag remain valid choices when a bundled Swagger UI is needed (see §8.5/§13).
 
 ---
 
@@ -54,6 +53,8 @@ Benefits of this separation:
 
 ### 1.3 Layered Architecture Diagram
 
+A request flows top-down through the layers, and the response flows back up:
+
 ```
 ┌────────────────────┐      HTTP Request/Response (DTOs)
 │   Controller Layer  │  <-- [ApiController] classes, HTTP verbs, routing
@@ -76,6 +77,8 @@ Benefits of this separation:
 - Data flows down as calls, and results flow back up, typically transformed (Entity → DTO) along the way.
 
 ### 1.4 Example Flow
+
+Here's the same `GetById` call implemented at each layer, showing how a single operation passes down from controller to service to repository:
 
 ```csharp
 // Controller (HTTP concerns only)
@@ -257,7 +260,7 @@ builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IProductService, ProductService>();
 
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();   // built-in OpenAPI generator — default in .NET 10 templates (Microsoft.AspNetCore.OpenApi)
+builder.Services.AddOpenApi();   // built-in OpenAPI generator (Microsoft.AspNetCore.OpenApi)
 
 var app = builder.Build();
 
@@ -272,7 +275,7 @@ app.MapControllers();
 app.Run();
 ```
 
-> **.NET 10 default vs. Swashbuckle:** The above uses `AddOpenApi()`/`MapOpenApi()` from the built-in `Microsoft.AspNetCore.OpenApi` package — this is what the .NET 10 Web API project template generates out of the box. If you need a bundled interactive Swagger UI (browsable `/swagger` page), add the `Swashbuckle.AspNetCore` NuGet package instead/in addition and use `AddEndpointsApiExplorer()` + `AddSwaggerGen()` + `UseSwagger()` + `UseSwaggerUI()` (full comparison in §8.5/§13).
+> `AddOpenApi()`/`MapOpenApi()` from the built-in `Microsoft.AspNetCore.OpenApi` package only generates the OpenAPI spec document, with no bundled UI. If you need a browsable Swagger UI page, add the `Swashbuckle.AspNetCore` NuGet package instead/in addition and use `AddEndpointsApiExplorer()` + `AddSwaggerGen()` + `UseSwagger()` + `UseSwaggerUI()` (full comparison in §8.5/§13).
 
 ### 2.3 Service Lifetimes: Scoped, Transient, Singleton
 
@@ -461,6 +464,8 @@ public async Task<ActionResult<ProductDto>> Create([FromBody] CreateProductDto d
 
 ### 4.4 Minimal API Equivalent (POST)
 
+The same create endpoint, written as a Minimal API lambda instead of a controller action:
+
 ```csharp
 app.MapPost("/api/products", async (CreateProductDto dto, IProductService service) =>
 {
@@ -496,6 +501,8 @@ app.MapPost("/api/products", async (CreateProductDto dto, IProductService servic
 - If the resource doesn't exist: return **`404 Not Found`** (or, less commonly, some APIs choose to create it — "upsert" — but standard REST semantics for this course = 404 if not found).
 
 ### 5.2 Controller-based PUT
+
+The id comes from the route, the full updated representation comes from the body; the action returns `204 No Content` on success or `404` if the resource doesn't exist:
 
 ```csharp
 // PUT: api/products/5
@@ -534,6 +541,8 @@ public class UpdateProductDto
 
 ### 5.4 Minimal API Equivalent (PUT)
 
+Same full-replace semantics, Minimal API style:
+
 ```csharp
 app.MapPut("/api/products/{id:int}", async (int id, UpdateProductDto dto, IProductService service) =>
 {
@@ -556,6 +565,8 @@ app.MapPut("/api/products/{id:int}", async (int id, UpdateProductDto dto, IProdu
 `DELETE` removes the resource identified by the URI. It is **idempotent** (deleting an already-deleted resource still results in "it's gone" — though the HTTP response on the second call is `404 Not Found` rather than `204`, the *end state* of the server is the same). No request body is typically sent.
 
 ### 6.2 Controller-based DELETE
+
+Removes the resource and returns `204 No Content` on success, or `404` if it was never there:
 
 ```csharp
 // DELETE: api/products/5
@@ -734,7 +745,7 @@ Introduced in .NET 6+, Minimal APIs let you define HTTP endpoints directly again
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IProductService, ProductService>();
-builder.Services.AddOpenApi();          // built-in OpenAPI document generator (first introduced in .NET 9, default in .NET 10 templates)
+builder.Services.AddOpenApi();          // built-in OpenAPI document generator
 
 var app = builder.Build();
 
@@ -797,9 +808,9 @@ app.Run();
 
 ### 8.5 OpenAPI / Swagger Setup
 
-**OpenAPI** is the specification (a JSON/YAML document) describing an API's endpoints, parameters, and responses. **Swagger UI** is an interactive web page to browse/test the API built from that document. Two main tooling approaches exist in modern ASP.NET Core; **as of .NET 10 the built-in `Microsoft.AspNetCore.OpenApi` package is the default/recommended option** generated by the Web API project template, while Swashbuckle (and NSwag) remain fully valid, widely used choices — especially when a bundled Swagger UI is needed.
+**OpenAPI** is the specification (a JSON/YAML document) describing an API's endpoints, parameters, and responses. **Swagger UI** is an interactive web page to browse/test the API built from that document. Two main tooling approaches exist: the framework's own built-in `Microsoft.AspNetCore.OpenApi` package (document generation only), and the third-party Swashbuckle/NSwag packages (which also bundle a Swagger UI page).
 
-#### Option A — Built-in `Microsoft.AspNetCore.OpenApi` (✅ default in the .NET 10 Web API template; document generation only — no bundled UI)
+#### Option A — Built-in `Microsoft.AspNetCore.OpenApi` (document generation only — no bundled UI)
 
 ```bash
 dotnet add package Microsoft.AspNetCore.OpenApi
@@ -822,7 +833,7 @@ app.MapControllers();
 app.Run();
 ```
 
-> On .NET 10, the built-in generator produces **OpenAPI 3.1** documents by default. It has no bundled UI out of the box — pair it with **Scalar** (`Scalar.AspNetCore`, Microsoft's documented recommendation in the .NET 10 Minimal API tutorial) or with Swagger UI/ReDoc if an interactive browser page is required.
+> The built-in generator produces **OpenAPI 3.1** documents by default. It has no bundled UI out of the box — pair it with **Scalar** (`Scalar.AspNetCore`) or with Swagger UI/ReDoc if an interactive browser page is required.
 
 #### Option B — Swashbuckle (`Swashbuckle.AspNetCore`) — classic/still widely used, includes bundled Swagger UI
 
@@ -861,13 +872,13 @@ app.MapControllers();
 app.Run();
 ```
 
-> NSwag (`NSwag.AspNetCore`) is a third alternative with similar capabilities to Swashbuckle (OpenAPI generation + bundled Swagger UI + client-code generation) — also still valid for .NET 10, less commonly used than Swashbuckle.
+> NSwag (`NSwag.AspNetCore`) is a third alternative with similar capabilities to Swashbuckle (OpenAPI generation + bundled Swagger UI + client-code generation) — less commonly used than Swashbuckle.
 
 **Exam distinction:**
 
 | | Microsoft.AspNetCore.OpenApi | Swashbuckle |
 |---|---|---|
-| Ships with framework | **Yes, built-in** — default in .NET 10 project templates | No (NuGet package) |
+| Ships with framework | **Yes, built-in** | No (NuGet package) |
 | Includes Swagger UI | No (spec only; add Swagger UI/Scalar separately if needed) | Yes (`UseSwaggerUI`) |
 | Endpoint | `/openapi/v1.json` | `/swagger`, `/swagger/v1/swagger.json` |
 | Setup calls | `AddOpenApi()` + `MapOpenApi()` | `AddSwaggerGen()` + `UseSwagger()` + `UseSwaggerUI()` |
@@ -1083,7 +1094,7 @@ builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IProductService, ProductService>();
 
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();   // built-in OpenAPI generator — default in .NET 10 templates
+builder.Services.AddOpenApi();   // built-in OpenAPI generator
 
 var app = builder.Build();
 
@@ -1160,7 +1171,7 @@ app.Run();
 Quick copy-paste reference (see §8.5 for full explanation):
 
 ```csharp
-// --- Built-in Microsoft.AspNetCore.OpenApi (✅ default in .NET 10 templates; spec only) ---
+// --- Built-in Microsoft.AspNetCore.OpenApi (spec document only, no UI) ---
 builder.Services.AddOpenApi();
 ...
 app.MapOpenApi();
@@ -1212,7 +1223,7 @@ app.UseSwaggerUI();
 **A:** Minimal APIs define endpoints directly on the `WebApplication`/route group object using `MapGet/MapPost/MapPut/MapDelete` with lambda or method handlers — no controller class is required, resulting in less boilerplate. Controller-based APIs use `[ApiController]` classes with attribute-routed action methods and benefit from automatic model validation and richer filter pipelines (Action Filters). Both support DI, routing constraints, async/await, and OpenAPI/Swagger.
 
 ### Q10. What's the difference between Swashbuckle and the built-in `Microsoft.AspNetCore.OpenApi` package?
-**A:** Swashbuckle (`AddSwaggerGen`/`UseSwagger`/`UseSwaggerUI`) is a third-party NuGet package that generates the OpenAPI document **and** ships an interactive Swagger UI. `Microsoft.AspNetCore.OpenApi` (`AddOpenApi`/`MapOpenApi`) is Microsoft's own built-in generator — introduced in .NET 9 and **the default in the .NET 10 Web API project template** — that produces only the OpenAPI JSON document — no bundled UI (you can add Swagger UI or Scalar separately). Swashbuckle (and NSwag) remain valid, supported choices when a bundled UI is wanted.
+**A:** Swashbuckle (`AddSwaggerGen`/`UseSwagger`/`UseSwaggerUI`) is a third-party NuGet package that generates the OpenAPI document **and** ships an interactive Swagger UI. `Microsoft.AspNetCore.OpenApi` (`AddOpenApi`/`MapOpenApi`) is Microsoft's own built-in generator that produces only the OpenAPI JSON document — no bundled UI (you can add Swagger UI or Scalar separately). Swashbuckle (and NSwag) remain valid, supported choices when a bundled UI is wanted.
 
 ### Q11. What happens if validation fails on a POST request in a controller decorated with `[ApiController]`?
 **A:** The framework automatically short-circuits the action and returns `400 Bad Request` with a `ValidationProblemDetails` JSON body describing the failed fields, **without executing the action method body** — this is automatic model-state validation triggered by `[ApiController]`.
@@ -1228,7 +1239,7 @@ app.UseSwaggerUI();
 2. **Add validation**: Add Data Annotations to a `CreateBookDto` (`[Required]`, `[Range]`) and verify Postman shows `400 Bad Request` with a validation error body when sending invalid data (e.g., empty title or negative price).
 3. **Convert to Minimal API**: Re-implement the same Books API using `MapGroup` + `MapGet/MapPost/MapPut/MapDelete`, and compare code verbosity with the controller-based version.
 4. **Implement PATCH**: Add a `PATCH /api/books/{id}` endpoint using a nullable-field partial DTO, and test updating only the `Price` field via Postman without touching `Title`.
-5. **Enable Swagger/OpenAPI UI**: Either add Swashbuckle and browse `/swagger`, or use the built-in `Microsoft.AspNetCore.OpenApi` (the .NET 10 default) with the `Scalar.AspNetCore` package and browse `/scalar/v1`; use **Try it out**/**Test Request** to execute each CRUD operation directly from the browser instead of Postman.
+5. **Enable Swagger/OpenAPI UI**: Either add Swashbuckle and browse `/swagger`, or use the built-in `Microsoft.AspNetCore.OpenApi` with the `Scalar.AspNetCore` package and browse `/scalar/v1`; use **Try it out**/**Test Request** to execute each CRUD operation directly from the browser instead of Postman.
 6. **Experiment with DI lifetimes**: Register a `IRequestIdService` as Singleton vs Scoped vs Transient, inject it into two different places in a single request, and log/print its generated GUID to observe whether the same or different instances are used — demonstrating lifetime differences empirically.
 7. **Simulate concurrency/idempotency**: Call the same `PUT` request twice in Postman and confirm identical end-state (idempotent); call `DELETE` twice and observe `204` then `404`.
 

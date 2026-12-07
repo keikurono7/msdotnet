@@ -1,6 +1,6 @@
 # Module 4: Developing Data Access Layer using Entity Framework Core
 
-> **Environment note:** this course targets **.NET 10 / EF Core 10 / C# 14** — package versions and `net10.0` target framework shown throughout reflect this. All CLI commands assume the **.NET 10 SDK** and the `dotnet-ef` global tool at version **10.0.0**. EF Core 10 GA'd alongside .NET 10 in November 2025 and is part of the .NET 10 LTS train (supported until **November 2028**). Visual Studio 2026 is the IDE used for Package Manager Console (PMC) commands.
+> Targets .NET 10 / EF Core 10 / C# 14 — project files use `net10.0` and NuGet packages/`dotnet-ef` are pinned to version `10.0.0`.
 
 ---
 
@@ -41,17 +41,18 @@ Entity Framework Core (EF Core) is Microsoft's modern Object-Relational Mapper (
 | `Microsoft.EntityFrameworkCore.Design` | Shared **design-time** logic used by both PMC and the `dotnet ef` CLI tool (scaffolding, migrations code generation). Required in the **startup project**. |
 | `Microsoft.EntityFrameworkCore` | Core EF Core runtime (brought in transitively by the provider package, but can be referenced explicitly). |
 
-> In EF Core 10, all first-party packages ship as version **10.0.0** (aligned with .NET 10). Always match major versions — mixing e.g. `SqlServer 10.0.0` with `Tools 9.0.0` causes build/runtime mismatches.
+> Always match major versions across these packages — mixing e.g. `SqlServer 10.0.0` with `Tools 9.0.0` causes build/runtime mismatches.
 
-### 1.2 Creating the Project (.NET 10)
+### 1.2 Creating the Project
+
+Scaffold a plain console (or class-library) project and target `net10.0`, then add the EF Core packages to it.
 
 ```powershell
-# Create a console or class-library project targeting net10.0
 dotnet new console -n EfCoreDemo -f net10.0
 cd EfCoreDemo
 ```
 
-Project file (`EfCoreDemo.csproj`) after adding packages:
+After adding the packages above, the project file looks like this — note the `PackageReference` entries for the three EF Core packages and `TargetFramework` set to `net10.0`:
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -79,7 +80,9 @@ Project file (`EfCoreDemo.csproj`) after adding packages:
 </Project>
 ```
 
-### 1.3 Installing via PMC (Visual Studio 2026)
+### 1.3 Installing via PMC (Visual Studio)
+
+If you're in Visual Studio, the Package Manager Console (PMC) `Install-Package` cmdlet adds the reference to the `.csproj` and restores it in one step:
 
 ```powershell
 Install-Package Microsoft.EntityFrameworkCore.SqlServer -Version 10.0.0
@@ -88,6 +91,8 @@ Install-Package Microsoft.EntityFrameworkCore.Design -Version 10.0.0
 ```
 
 ### 1.4 Installing via .NET CLI
+
+Outside Visual Studio (or in a terminal), `dotnet add package` does the same thing:
 
 ```powershell
 dotnet add package Microsoft.EntityFrameworkCore.SqlServer --version 10.0.0
@@ -138,9 +143,11 @@ Server=(localdb)\\MSSQLLocalDB;Database=SchoolDB;Trusted_Connection=True;
 Server=tcp:myserver.database.windows.net,1433;Database=SchoolDB;User ID=admin;Password=***;Encrypt=True;
 ```
 
-> `TrustServerCertificate=True` is commonly needed in EF Core 10 class setups because recent SqlClient versions enforce certificate validation by default (`Encrypt=True` is now the SqlClient default). Omitting it against a dev SQL Server with a self-signed cert throws `SqlException: A connection was successfully established... but then an error occurred during the pre-login handshake` or a certificate-chain trust error.
+> `TrustServerCertificate=True` is commonly needed in classroom setups because recent SqlClient versions enforce certificate validation by default (`Encrypt=True` is now the SqlClient default). Omitting it against a dev SQL Server with a self-signed cert throws `SqlException: A connection was successfully established... but then an error occurred during the pre-login handshake` or a certificate-chain trust error.
 
 ### 1.7 Wiring Up `DbContext` with the Connection String
+
+A `DbContext` needs to know which database to talk to. The classic way is overriding `OnConfiguring` and calling `UseSqlServer` with the connection string directly:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -176,6 +183,8 @@ var app = builder.Build();
 
 ### 2.2 PMC Command (Visual Studio)
 
+Run this in the Package Manager Console; it connects to the database, reads the schema, and writes out entity classes + a `DbContext`:
+
 ```powershell
 Scaffold-DbContext "Server=localhost;Database=SchoolDB;Trusted_Connection=True;TrustServerCertificate=True;" Microsoft.EntityFrameworkCore.SqlServer -OutputDir Models -ContextDir Data -Context SchoolContext
 ```
@@ -194,7 +203,9 @@ Key switches:
 | `-Force` | Overwrite existing generated files. |
 | `-NoOnConfiguring` | Don't generate the `OnConfiguring` method (useful when configuring the context via DI instead). |
 
-### 2.3 Equivalent `dotnet ef` CLI Command (.NET 10 SDK)
+### 2.3 Equivalent `dotnet ef` CLI Command
+
+The same operation from a plain terminal, for non-Visual-Studio workflows (CI, VS Code, Rider):
 
 ```powershell
 dotnet ef dbcontext scaffold "Server=localhost;Database=SchoolDB;Trusted_Connection=True;TrustServerCertificate=True;" Microsoft.EntityFrameworkCore.SqlServer --output-dir Models --context-dir Data --context SchoolContext --force
@@ -273,6 +284,8 @@ Once scaffolded, use the generated `DbContext` and `DbSet<T>` properties to perf
 
 ### 3.2 CREATE (Insert)
 
+Create a new entity instance, add it to the `DbSet<T>` (this only marks it `Added` in memory), then call `SaveChangesAsync()` to actually send the `INSERT` to the database:
+
 ```csharp
 using var context = new SchoolContext();
 
@@ -300,6 +313,8 @@ await context.SaveChangesAsync();
 ```
 
 ### 3.3 READ (Query)
+
+`DbSet<T>` is `IQueryable<T>`, so ordinary LINQ operators translate into SQL. The comments below walk through the common read patterns, from "get everything" to targeted lookups, eager loading, and projections:
 
 ```csharp
 using var context = new SchoolContext();
@@ -356,6 +371,8 @@ optionsBuilder.UseSqlServer(connStr).UseQueryTrackingBehavior(QueryTrackingBehav
 
 ### 4.1 UPDATE (Full Entity Tracked Update)
 
+The most common update pattern: load the entity (so EF Core starts tracking it and takes a snapshot of its original values), change a property, then call `SaveChangesAsync()`. EF Core compares the current values against the snapshot and generates an `UPDATE` that touches only the columns that actually changed.
+
 ```csharp
 using var context = new SchoolContext();
 
@@ -369,6 +386,8 @@ if (student is not null)
 
 ### 4.2 UPDATE on a Disconnected / No-Tracking Entity
 
+In disconnected scenarios (e.g. a Web API that only receives a DTO from the client, with no prior tracked entity), there's no snapshot to diff against. Calling `Update()` on a fresh, never-tracked instance marks **every** property as `Modified`, so `SaveChangesAsync()` writes an `UPDATE` covering all columns, not just the ones that logically changed:
+
 ```csharp
 var detachedStudent = new Student { StudentId = 5, Name = "Riya S.", Email = "x@y.com", DepartmentId = 1 };
 
@@ -377,6 +396,8 @@ await context.SaveChangesAsync();           // Generates UPDATE with every colum
 ```
 
 ### 4.3 DELETE (Tracked)
+
+Just like update, the simplest delete loads the entity first, marks it `Deleted`, then saves:
 
 ```csharp
 var student = await context.Students.FindAsync(5);
@@ -389,6 +410,8 @@ if (student is not null)
 
 ### 4.4 DELETE without Loading the Entity First
 
+If you already know the primary key and don't need the row's other data, skip the `SELECT` entirely: create a "stub" entity with just the key set, `Attach()` it (so EF Core starts tracking it as `Unchanged`), then `Remove()` it to mark it `Deleted`:
+
 ```csharp
 var stub = new Student { StudentId = 5 };
 context.Students.Attach(stub);
@@ -396,9 +419,9 @@ context.Students.Remove(stub);
 await context.SaveChangesAsync();
 ```
 
-### 4.5 Bulk UPDATE / DELETE — EF Core 10's `ExecuteUpdate` / `ExecuteDelete`
+### 4.5 Bulk UPDATE / DELETE — `ExecuteUpdate` / `ExecuteDelete`
 
-Introduced in EF Core 7 and enhanced through EF Core 10, these methods run a **single SQL `UPDATE`/`DELETE` statement directly against the database**, bypassing the Change Tracker entirely — much faster for bulk operations.
+These methods (introduced in EF Core 7) run a **single SQL `UPDATE`/`DELETE` statement directly against the database**, bypassing the Change Tracker entirely — much faster for bulk operations.
 
 ```csharp
 // Bulk delete: no entities loaded into memory at all
@@ -424,7 +447,7 @@ await context.Students
         .SetProperty(s => s.Rating, 0));
 ```
 
-> **EF Core 10 enhancement:** `ExecuteUpdateAsync` can now reference and bulk-update properties mapped **inside JSON columns** (the new relational JSON column type), e.g. `setters.SetProperty(b => b.Address.City, "Pune")` when `Address` is JSON-mapped — previously this required loading + saving the whole document.
+> `ExecuteUpdateAsync` can also reference and bulk-update properties mapped **inside JSON columns** (the relational JSON column type), e.g. `setters.SetProperty(b => b.Address.City, "Pune")` when `Address` is JSON-mapped — without this, you'd have to load and re-save the whole document.
 
 ### 4.6 `SaveChanges()` vs `ExecuteUpdate`/`ExecuteDelete`
 
@@ -455,6 +478,8 @@ EF Core allows raw SQL execution when LINQ cannot express a query (e.g. calling 
 
 ### 5.2 Sample Stored Procedures (SQL Server)
 
+These two stored procedures are used by the examples below: one returns a result set (rows for a given department), the other performs a write with no result set.
+
 ```sql
 CREATE PROCEDURE dbo.usp_GetStudentsByDepartment
     @DeptId INT
@@ -478,6 +503,8 @@ GO
 
 ### 5.3 `FromSqlRaw` — Calling a Stored Procedure that Returns Entities
 
+`FromSqlRaw` runs the given SQL and maps the result set onto `Student` entities. The `{0}` placeholder is replaced with a real `DbParameter`, so this is safe as long as you never string-concatenate the value in instead:
+
 ```csharp
 int deptId = 1;
 
@@ -498,6 +525,8 @@ List<Student> students = await context.Students
 
 ### 5.4 `FromSqlInterpolated` — Safer Equivalent
 
+Same call, but written as a C# interpolated string. EF Core recognizes the `$"..."` and automatically converts every `{deptId}` into a parameter — you get the readability of string interpolation without the injection risk:
+
 ```csharp
 List<Student> students = await context.Students
     .FromSqlInterpolated($"EXEC dbo.usp_GetStudentsByDepartment @DeptId = {deptId}")
@@ -505,6 +534,8 @@ List<Student> students = await context.Students
 ```
 
 ### 5.5 Composing Further LINQ on Top of `FromSql*` (Entities Only)
+
+Because `FromSqlRaw`/`FromSqlInterpolated` return `IQueryable<TEntity>`, you can chain additional LINQ after them — EF Core wraps the raw SQL as a subquery and applies the rest as a normal translatable query:
 
 ```csharp
 // Additional LINQ composes into the SQL as a subquery WHERE EF can translate it
@@ -519,6 +550,8 @@ List<Student> activeCsStudents = await context.Students
 
 ### 5.6 `ExecuteSqlRaw`/`ExecuteSqlInterpolated` — Calling a Non-Query USP
 
+For stored procedures that don't return rows (inserts/updates/deletes), use `context.Database.ExecuteSql*` instead of `FromSql*`; it returns the number of affected rows rather than an `IQueryable`:
+
 ```csharp
 int rows = await context.Database.ExecuteSqlInterpolatedAsync(
     $"EXEC dbo.usp_UpdateStudentEmail @StudentId = {studentId}, @Email = {newEmail}");
@@ -531,7 +564,7 @@ int rows2 = await context.Database.ExecuteSqlRawAsync(
 
 ### 5.7 Stored Procedures for Insert/Update/Delete Mapping (EF Core "SP Mapping")
 
-EF Core also supports mapping `SaveChanges()` itself to call stored procedures for Add/Modify/Delete (Fluent API, via `UseStoredProcedure`), useful when a DBA mandates all writes go through USPs:
+EF Core also supports mapping `SaveChanges()` itself to call stored procedures for Add/Modify/Delete (Fluent API, via `UseStoredProcedure`), useful when a DBA mandates all writes go through USPs. You tell EF which stored procedure to call for each operation, and which entity properties map to its parameters/output columns:
 
 ```csharp
 modelBuilder.Entity<Student>()
@@ -664,6 +697,8 @@ In **Code First**, you write plain C# classes (**POCOs** — Plain Old CLR Objec
 
 ### 7.2 POCO Entity Classes
 
+These are hand-written classes with normal auto-properties and navigation properties — nothing inherits from an EF Core base class or references EF Core at all:
+
 ```csharp
 // Models/Department.cs
 public class Department
@@ -691,6 +726,8 @@ public class Student
 A POCO has **no base class dependency and no EF Core references required** — this is what makes it "plain." EF Core discovers properties, keys, and relationships through **conventions** (see Section 9).
 
 ### 7.3 `DbContext` for Code First
+
+The `DbContext` in Code First looks similar to the DB First version, except you write the `DbSet<T>` properties and the model configuration yourself instead of them being generated by scaffolding:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -732,6 +769,8 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 
 ### 7.5 Registering the Context with DI (ASP.NET Core / generic host)
 
+Instead of hard-coding the connection string in `OnConfiguring`, register the context with the DI container so it picks up configuration (e.g. `appsettings.json`) and gets the correct lifetime (`Scoped`) automatically:
+
 ```csharp
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddDbContext<SchoolContext>(options =>
@@ -749,11 +788,13 @@ var app = builder.Build();
 
 ### 8.2 Full Workflow Overview
 
+The migrations workflow is a repeatable cycle: change your POCOs, generate a migration describing the delta, review it, then apply it to the database.
+
 ```
 Edit POCO classes  →  Add-Migration <Name>  →  review generated migration  →  Update-Database  →  (repeat)
 ```
 
-### 8.3 PMC Commands (Visual Studio 2026 Package Manager Console)
+### 8.3 PMC Commands (Visual Studio Package Manager Console)
 
 ```powershell
 # 1. Create the very first migration (captures the whole initial model)
@@ -789,7 +830,9 @@ Script-Migration InitialCreate AddStudentPhoneNumber
 
 > If multiple `DbContext` classes or multiple startup projects exist in the solution, specify them: `Add-Migration Name -Context SchoolContext -Project DataLayer -StartupProject WebApp`.
 
-### 8.4 `dotnet ef` CLI Equivalent (.NET 10 SDK)
+### 8.4 `dotnet ef` CLI Equivalent
+
+Same ten operations as §8.3, run from a terminal instead of the PMC:
 
 ```powershell
 # 1. First migration
@@ -824,6 +867,8 @@ dotnet ef migrations add InitialCreate --context SchoolContext --project DataLay
 ```
 
 ### 8.5 Anatomy of a Generated Migration File
+
+Running `Add-Migration InitialCreate` produces a file like this. `Up()` contains the SQL-equivalent operations to apply the migration; `Down()` contains the inverse, used when rolling back:
 
 ```csharp
 // Migrations/20261201120000_InitialCreate.cs
@@ -927,6 +972,8 @@ EF Core builds the **Entity Data Model (EDM)** by combining, in increasing order
 
 ### 9.3 Data Annotations
 
+Attributes placed directly on the entity class override the conventions above wherever they apply:
+
 ```csharp
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -966,6 +1013,8 @@ public class Student
 > `[Index]` is usually applied at the **class** level: `[Index(nameof(Student.Email), IsUnique = true)]` above the class declaration.
 
 ### 9.4 Fluent API (`OnModelCreating`) — Full Reference
+
+Everything below runs inside `OnModelCreating` and always takes precedence over both conventions and Data Annotations when they conflict — use it for anything annotations can't express (composite keys, indexes with special options, named query filters, etc.):
 
 ```csharp
 protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -1024,7 +1073,7 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
         entity.HasOne(sc => sc.Course).WithMany(c => c.StudentCourses).HasForeignKey(sc => sc.CourseId);
     });
 
-    // --- Named query filter (EF Core 10 feature) ---
+    // --- Named query filter (lets multiple filters coexist on one entity) ---
     modelBuilder.Entity<Student>()
         .HasQueryFilter("SoftDeleteFilter", s => !s.IsDeleted);
 
