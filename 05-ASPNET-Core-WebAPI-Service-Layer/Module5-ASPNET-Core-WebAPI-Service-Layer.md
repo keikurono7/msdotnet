@@ -110,7 +110,15 @@ public async Task<Product?> GetByIdAsync(int id)
 
 ### 2.1 Interface + Implementation Pattern
 
-Always code the service (and repository) as an **interface**, with a concrete **implementation class**. This enables Dependency Injection (DI) and unit testing/mocking.
+Always code the service (and repository) as an **interface** (a contract listing method names/signatures with no code inside them) plus a separate concrete **implementation class** (the class that actually contains the logic and implements that interface). The reason: the Controller is only ever going to call methods through the interface (e.g. `IProductService`), never through the concrete class (`ProductService`) directly — this is what makes **Dependency Injection (DI)** and swapping in a **mock** for unit tests possible later, since anything implementing the interface can be substituted without the Controller knowing the difference.
+
+The block below is several small files you'd create in a real project, shown together because they build on each other — read them top to bottom:
+
+1. **`Product`** — the entity. This is the exact same kind of class you saw in Module 4: it maps directly to a database table via EF Core and has every column as a property.
+2. **DTOs (`ProductDto`, `CreateProductDto`, `UpdateProductDto`)** — **D**ata **T**ransfer **O**bjects: plain data-holding shapes used only for what crosses the HTTP boundary (what the client sends/receives as JSON). They are deliberately **not** the same class as `Product` — e.g. `CreateProductDto` has no `Id` field (the client can't choose an ID when creating something; the database assigns it), so using a dedicated DTO per operation stops the client from sending fields it shouldn't control. A `record` is just a concise C# syntax for an immutable data-holder class — `public record ProductDto(int Id, string Name, decimal Price, int Stock);` is equivalent to writing a whole class with a constructor and four read-only properties.
+3. **`IProductRepository`** — the interface for the data-access layer from Module 4, now wrapped behind an interface so the Service layer never talks to `AppDbContext` directly.
+4. **`ProductRepository`** — the implementation of that interface; this is the class that actually contains `context.Products...` calls.
+5. **`IProductService` / `ProductService`** (further below) — the Service layer interface/implementation, which calls into `IProductRepository` and converts between `Product` entities and the DTOs.
 
 ```csharp
 // Models/Product.cs
@@ -127,7 +135,7 @@ public record ProductDto(int Id, string Name, decimal Price, int Stock);
 public record CreateProductDto(string Name, decimal Price, int Stock);
 public record UpdateProductDto(string Name, decimal Price, int Stock);
 
-// Repositories/IProductRepository.cs
+// Repositories/IProductRepository.cs — the contract; ProductRepository below implements it
 public interface IProductRepository
 {
     Task<IEnumerable<Product>> GetAllAsync();
@@ -247,7 +255,9 @@ public class ProductService : IProductService
 
 ### 2.2 Dependency Injection (DI) Registration — Program.cs
 
-ASP.NET Core has a **built-in IoC (Inversion of Control) container**. Services are registered in `Program.cs` using `builder.Services`, then injected via **constructor injection** wherever needed.
+So far you've defined interfaces (`IProductRepository`, `IProductService`) and classes that implement them. But nothing yet tells the app "when some code asks for an `IProductService`, give it a `ProductService` instance." That wiring happens once, at startup, in `Program.cs` — the file that runs when your Web API app starts and configures everything before it begins handling requests.
+
+ASP.NET Core ships with a **built-in DI container** (also called an **IoC — Inversion of Control — container**): a registry that, instead of each class constructing its own dependencies with `new SomeClass()`, lets you register "interface X maps to implementation Y" once, and the container then constructs and hands out the right objects automatically wherever they're needed (you saw this pattern's consumer side already, back in Module 4 §1.7 Option B, with `AddDbContext`). `builder.Services` is the registry you add these mappings to:
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
@@ -295,7 +305,7 @@ builder.Services.AddSingleton<ICacheService, MemoryCacheService>();  // one for 
 
 ### 2.4 Constructor Injection
 
-The DI container resolves dependencies by inspecting constructor parameters and injecting matching registered interfaces automatically:
+This is the payoff of §2.2's registrations: when ASP.NET Core needs to create a `ProductsController` to handle an incoming request, it looks at the constructor, sees it needs an `IProductService`, checks the registry from §2.2, finds "`IProductService` → `ProductService`", constructs a `ProductService` (which itself needs an `IProductRepository`, which the container resolves the same way, recursively), and passes it in — all automatically, with no `new` anywhere in your controller code:
 
 ```csharp
 public class ProductsController : ControllerBase

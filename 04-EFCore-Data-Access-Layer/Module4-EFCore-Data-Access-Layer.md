@@ -32,7 +32,7 @@
 
 ### 1.1 Concept
 
-Entity Framework Core (EF Core) is Microsoft's modern Object-Relational Mapper (ORM) for .NET. It lets you work with a database using .NET objects (entities) instead of writing raw SQL for every operation. To use EF Core with SQL Server you need three NuGet package families:
+Entity Framework Core (EF Core) is Microsoft's modern Object-Relational Mapper (ORM) for .NET — a library that lets you read/write a database using ordinary C# objects (called **entities**, e.g. a `Student` class) and LINQ queries, instead of writing SQL strings and manually mapping each column to a property. A **NuGet package** is just a reusable library you add to your project (similar to an npm/pip package); EF Core itself ships as a set of NuGet packages, and to use EF Core with SQL Server specifically you need three of them:
 
 | Package | Purpose |
 |---|---|
@@ -117,7 +117,9 @@ dotnet ef --version
 
 ### 1.6 Connection Strings
 
-Store connection strings in `appsettings.json` (ASP.NET Core projects) or a config class for console apps. Never hard-code credentials in source control.
+A **connection string** is just a single line of text that tells a data-access library everything it needs to reach a specific database: which server/machine it's on, which database name on that server, and how to log in (Windows login vs a SQL username/password). EF Core doesn't invent its own format — it reuses the same connection string format as plain ADO.NET/`SqlConnection`. You'll pass this string to EF Core once, and from then on EF Core uses it for every query automatically — you never type the server address again anywhere else in your code.
+
+Store connection strings in `appsettings.json` (ASP.NET Core projects) or a config class for console apps, rather than typing them directly into your C# code. Never hard-code credentials in source control.
 
 ```json
 {
@@ -147,7 +149,13 @@ Server=tcp:myserver.database.windows.net,1433;Database=SchoolDB;User ID=admin;Pa
 
 ### 1.7 Wiring Up `DbContext` with the Connection String
 
-A `DbContext` needs to know which database to talk to. The classic way is overriding `OnConfiguring` and calling `UseSqlServer` with the connection string directly:
+Before this point you've only installed packages and written a connection string somewhere — nothing in your code actually uses EF Core yet. This section is where that happens, by introducing the one class every EF Core program needs: **`DbContext`**.
+
+**What is a `DbContext`?** It's a class you write (you choose the name, e.g. `SchoolContext`) that inherits from EF Core's built-in `DbContext` base class. It represents "my connection/session to one particular database" — you create an instance of it whenever you want to talk to the database, use it to run queries or save changes, and it's the object every other piece of EF Core code in this module (`context.Students.Add(...)`, `context.SaveChangesAsync()`, etc.) is called on. Right now, at this early stage, the only job of `SchoolContext` is to know *which* database to connect to — that's what "wiring up" means here: connecting the `DbContext` class to the connection string from §1.6.
+
+There are two ways to tell it which connection string to use:
+
+**Option A — hard-code it inside the class itself**, by overriding a method called `OnConfiguring` (a method EF Core calls automatically, once, when the context is first created, specifically to ask "what database options should I use?"). This is simple but mixes configuration into your class, so it's mainly used for quick console-app demos:
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -162,7 +170,9 @@ public class SchoolContext : DbContext
 }
 ```
 
-Or, preferred in ASP.NET Core (`Program.cs`) via Dependency Injection:
+`UseSqlServer(...)` is the method that actually hands the connection string to the SQL Server provider package you installed in §1.1 — it's what makes `SchoolContext` a "SQL Server" context instead of, say, a PostgreSQL one.
+
+**Option B — register it with Dependency Injection (DI) in an ASP.NET Core app's `Program.cs`.** This is the approach you'll actually use once you reach Module 5's Web API projects. `builder.Services.AddDbContext<SchoolContext>(...)` tells ASP.NET Core "whenever any of my code asks for a `SchoolContext`, construct one automatically and configure it with this connection string." You no longer `new SchoolContext()` yourself anywhere — the framework creates and hands you one when needed:
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
@@ -172,6 +182,10 @@ builder.Services.AddDbContext<SchoolContext>(options =>
 
 var app = builder.Build();
 ```
+
+`builder.Configuration.GetConnectionString("SchoolDb")` reads the `"SchoolDb"` entry under `"ConnectionStrings"` from `appsettings.json` (the file shown in §1.6) — this is why you put the string in that file instead of typing it directly here.
+
+For now, in this module's examples, you'll mostly see Option A (`new SchoolContext()` directly) since it's simpler for console-app demos; just know that Option B is what a real ASP.NET Core project uses.
 
 ---
 
@@ -280,11 +294,13 @@ If the underlying database schema changes, re-run the same scaffold command with
 
 ### 3.1 Concept
 
-Once scaffolded, use the generated `DbContext` and `DbSet<T>` properties to perform CRUD. EF Core tracks entity state (`Added`, `Unchanged`, `Modified`, `Deleted`, `Detached`) via the **Change Tracker**, and `SaveChanges()`/`SaveChangesAsync()` converts tracked changes into SQL.
+Once scaffolded, your `SchoolContext` has a property like `public DbSet<Student> Students { get; set; }` (you saw this generated in §2.4). A **`DbSet<T>`** represents one table — `context.Students` is your way of talking to the `Student` table through C# — reading from it looks and feels like reading from a `List<Student>`, except every operation you perform on it is translated into SQL and sent to the database. All four CRUD operations below (Create/Read/Update/Delete) are just different things you can do with `context.Students`.
+
+Behind the scenes, EF Core also keeps a **Change Tracker** — think of it as a scratchpad that remembers, for every entity you've loaded or added through the context, what state it's in: `Added` (new, needs INSERT), `Unchanged` (loaded but untouched), `Modified` (loaded then changed, needs UPDATE), or `Deleted` (marked for removal, needs DELETE). Nothing is actually sent to the database until you call `SaveChanges()`/`SaveChangesAsync()` — that's the one method that looks at everything the Change Tracker has noted and generates/runs the matching SQL in one batch.
 
 ### 3.2 CREATE (Insert)
 
-Create a new entity instance, add it to the `DbSet<T>` (this only marks it `Added` in memory), then call `SaveChangesAsync()` to actually send the `INSERT` to the database:
+Create a new entity instance, add it to the `DbSet<T>` (this only marks it `Added` in memory — the Change Tracker notes it, nothing hits the database yet), then call `SaveChangesAsync()` to actually send the `INSERT` to the database:
 
 ```csharp
 using var context = new SchoolContext();
@@ -465,7 +481,7 @@ await context.Students
 
 ### 5.1 Concept
 
-EF Core allows raw SQL execution when LINQ cannot express a query (e.g. calling a stored procedure) or when you need maximum control over the generated SQL. Three primary APIs matter for this module:
+A **stored procedure (USP — user-defined stored procedure)** is a named, precompiled block of SQL saved inside the database itself (written in T-SQL, not C#) — instead of your app sending a full `SELECT`/`UPDATE` statement every time, it just says "run the procedure called `usp_GetStudentsByDepartment`." Everything in sections 1–4 used plain LINQ (`.Where(...)`, `.Add(...)`, etc.), which EF Core translates into SQL for you automatically. Stored procedures are different: you (or a DBA) write the SQL by hand ahead of time, and EF Core just needs a way to *call* it. LINQ can't express "call this named procedure," so EF Core gives you a separate, raw-SQL API for it. Three methods matter for this module:
 
 | Method | Purpose | Returns | SQL Injection Safety |
 |---|---|---|---|
@@ -952,7 +968,7 @@ There is also a `<ContextName>ModelSnapshot.cs` file — a single always-current
 
 ### 9.1 Concept — The Three Ways EF Core Builds the Model
 
-EF Core builds the **Entity Data Model (EDM)** by combining, in increasing order of precedence:
+Throughout sections 1–8 you've seen EF Core make decisions on its own — deciding a property named `StudentId` is the primary key, deciding `string Name` becomes a NOT NULL column, deciding `Department` is a foreign-key relationship. The **Entity Data Model (EDM)** is simply EF Core's internal understanding of your database shape (tables, columns, keys, relationships), built from your C# classes. This section is about the three ways you can influence/override those decisions, in increasing order of precedence (if two of them disagree about the same property, the higher-precedence one wins):
 
 1. **Conventions** — default behavior based on naming/types (lowest precedence).
 2. **Data Annotations** — attributes on entity classes/properties (middle precedence).
